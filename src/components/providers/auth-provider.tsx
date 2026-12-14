@@ -7,6 +7,7 @@ import {
   signOut as endSignOut,
   silentRestore,
   type OnePassUser,
+  type SilentRestoreResult,
 } from "@/lib/onepass-client";
 import { adminUserHashes, isSignInConfigured } from "@/lib/env";
 import { isSafeHttpsUrl, sha256Hex } from "@/lib/utils";
@@ -28,6 +29,8 @@ export interface SessionUser {
   /** Profile photo URL from consented profile claims, when OnePass sends one. */
   picture: string | null;
   role: string | null;
+  /** OnePass account status claim (active/pending/inactive_enrollment/suspended). */
+  status: string | null;
   /** SHA-256 of sub — the only identifier written to Firestore. */
   userHash: string;
   isAdmin: boolean;
@@ -61,10 +64,21 @@ export async function toSessionUser(user: OnePassUser): Promise<SessionUser> {
     email: typeof user.email === "string" && user.email ? user.email : null,
     picture: pictureClaim && isSafeHttpsUrl(pictureClaim) ? pictureClaim : null,
     role,
+    status: typeof user.status === "string" && user.status ? user.status : null,
     userHash,
     isAdmin: role === "admin" || adminUserHashes.has(userHash),
   };
 }
+
+/** Display label for the detected OnePass role (admin wins over raw claim). */
+export function sessionRoleLabel(user: SessionUser): string {
+  if (user.isAdmin) return "Admin";
+  if (user.role === "developer") return "Developer";
+  return "Member";
+}
+
+/** Hard cap for silent detection so a cold/slow OnePass never hangs the header. */
+const DETECTION_TIMEOUT_MS = 4000;
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [status, setStatus] = React.useState<AuthStatus>("loading");
@@ -99,7 +113,15 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       setStatus("anonymous");
       return;
     }
-    const result = await silentRestore();
+    // Detect within a few seconds: cached token resolves instantly; the
+    // prompt=none probe gets the remainder of the window, then we settle
+    // as signed-out (a late silent success is picked up on next refresh).
+    const result = await Promise.race<SilentRestoreResult>([
+      silentRestore(),
+      new Promise<SilentRestoreResult>((resolve) => {
+        window.setTimeout(() => resolve({ status: "login_required" }), DETECTION_TIMEOUT_MS);
+      }),
+    ]);
     if (result.status === "authenticated") {
       setUser(await toSessionUser(result.user));
       setConsentRequired(false);

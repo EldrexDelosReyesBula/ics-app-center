@@ -6,7 +6,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { Icon } from "@/components/lyra/icon";
-import { useSession, type SessionUser } from "@/components/providers/auth-provider";
+import { sessionRoleLabel, useSession, type SessionUser } from "@/components/providers/auth-provider";
 import { useTheme } from "@/components/providers/theme-provider";
 import { onepassBaseUrl } from "@/lib/env";
 import { cn, initials } from "@/lib/utils";
@@ -59,10 +59,39 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
         aria-expanded={open}
         className="flex items-center gap-2 rounded-xl border bg-background py-1.5 pl-1.5 pr-2.5 shadow-sm transition-all duration-300 ease-spring hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
       >
-        <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-bold text-primary-foreground" aria-hidden="true">
-          {initials(user.name ?? user.email ?? "User")}
+        <span className="relative flex shrink-0" aria-hidden="true">
+          {user.picture ? (
+            // eslint-disable-next-line @next/next/no-img-element -- consented OnePass profile photo (https only)
+            <img src={user.picture} alt="" width={32} height={32} className="size-8 rounded-lg object-cover bg-muted" loading="lazy" />
+          ) : (
+            <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-bold text-primary-foreground">
+              {initials(user.name ?? user.email ?? "User")}
+            </span>
+          )}
+          {user.status ? (
+            <span
+              className={cn(
+                "absolute -bottom-0.5 -right-0.5 size-2.5 rounded-full ring-2 ring-background",
+                user.status === "active" ? "bg-emerald-500" : "bg-amber-500",
+              )}
+            />
+          ) : null}
         </span>
-        <span className="hidden max-w-36 truncate text-sm font-medium md:block">{user.name ?? "OnePass member"}</span>
+        <span className="hidden max-w-32 truncate text-sm font-medium md:block">{user.name ?? "OnePass member"}</span>
+        <span
+          className={cn(
+            "hidden shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold lg:inline-flex",
+            user.isAdmin
+              ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
+              : user.role === "developer"
+                ? "border-sky-500/40 bg-sky-500/15 text-sky-700 dark:text-sky-300"
+                : "border-border bg-muted text-muted-foreground",
+          )}
+          aria-label={`OnePass role: ${sessionRoleLabel(user)}`}
+          title={`${sessionRoleLabel(user)}${user.status ? ` · ${user.status}` : ""}`}
+        >
+          {sessionRoleLabel(user)}
+        </span>
         <Icon name="chevronDown" size={16} className="text-muted-foreground" />
       </button>
 
@@ -75,7 +104,14 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
           <div className="border-b px-3 py-2.5">
             <p className="truncate text-sm font-semibold">{user.name ?? "OnePass member"}</p>
             {user.email ? <p className="truncate text-xs text-muted-foreground">{user.email}</p> : null}
-            <p className="mt-0.5 text-xs capitalize text-muted-foreground">{user.role ?? "member"} account</p>
+            <p className="mt-1 flex items-center gap-1.5 text-xs text-muted-foreground">
+              <span
+                aria-hidden="true"
+                className={cn("size-2 rounded-full", user.status === "active" ? "bg-emerald-500" : user.status ? "bg-amber-500" : "bg-muted-foreground/50")}
+              />
+              {sessionRoleLabel(user)}
+              {user.status ? <span aria-label={`account status ${user.status}`}>· {user.status === "active" ? "Active" : user.status.replace(/_/g, " ")}</span> : null}
+            </p>
           </div>
           <div className="py-1">
             {user.isAdmin ? (
@@ -112,7 +148,19 @@ function AccountArea() {
   const session = useSession();
 
   if (session.status === "loading") {
-    return <span aria-label="Checking OnePass session" className="skeleton size-10 rounded-xl" />;
+    // Silent SSO detection window (a few seconds): signal the probe, don't
+    // flash a misleading sign-in button. Resolves to account chip or button.
+    return (
+      <span
+        role="status"
+        aria-live="polite"
+        className="inline-flex min-w-10 items-center justify-center gap-2 rounded-xl border bg-muted/50 px-3 py-2 text-sm text-muted-foreground sm:min-w-44"
+      >
+        <Icon name="refresh" size={16} className="animate-spin text-primary" aria-hidden />
+        <span className="hidden sm:inline">Checking OnePass…</span>
+        <span className="sr-only sm:hidden">Checking OnePass session</span>
+      </span>
+    );
   }
 
   if (session.status === "authenticated" && session.user) {
