@@ -10,6 +10,7 @@ export const DOC_NAV: { href: string; label: string; icon: IconName; hint: strin
   { href: "/docs/getting-started", label: "Getting started", icon: "home", hint: "Browse, search, filter" },
   { href: "/docs/connecting-apps", label: "Connecting apps", icon: "plugs", hint: "Consent and Connected Apps" },
   { href: "/docs/developers", label: "For developers", icon: "hammer", hint: "Publish from OnePass DevCon" },
+  { href: "/docs/mcp", label: "MCP server", icon: "cpu", hint: "AI agents with a OnePass PAT" },
   { href: "/docs/admin-guide", label: "For admins", icon: "shield", hint: "Categories, featured, reports" },
   { href: "/docs/security", label: "Security & privacy", icon: "lock", hint: "What is stored where" },
   { href: "/docs/faq", label: "FAQ", icon: "question", hint: "Common answers" },

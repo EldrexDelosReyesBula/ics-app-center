@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
+import { onepassBaseUrl } from "@/lib/env";
 import { acceptsOperators, hasCardShell, isAdminSystemApp, visibilityLabel } from "@/lib/store";
 import type { EnrichedApp, PublicApp } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -12,6 +13,35 @@ export function VerifiedBadge({ app, className }: { app: PublicApp; className?: 
       <Icon name="verified" size={14} />
       Verified by ICS
     </Badge>
+  );
+}
+
+/**
+ * Official OnePass trust badge, rendered from the live badge endpoint
+ * (GET /badges/{client_id}.svg). OnePass evaluates the app server-side:
+ * Official ICS Tool / Verified by ICS / Pending / Suspended / Unverified.
+ * Variants match the server: compact 170×24, inline 170×20, card 280×48.
+ */
+export function OnePassBadge({
+  appId,
+  variant = "inline",
+  className,
+}: {
+  appId: string;
+  variant?: "compact" | "inline" | "card";
+  className?: string;
+}) {
+  const dims = variant === "card" ? { width: 280, height: 48 } : variant === "inline" ? { width: 170, height: 20 } : { width: 170, height: 24 };
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- live SVG badge endpoint
+    <img
+      src={`${onepassBaseUrl}/badges/${encodeURIComponent(appId)}.svg?variant=${variant}`}
+      alt="OnePass trust badge"
+      width={dims.width}
+      height={dims.height}
+      loading="lazy"
+      className={cn("h-5 w-auto max-w-full", variant === "card" && "h-10", className)}
+    />
   );
 }
 

@@ -33,8 +33,7 @@ export function SiteFooter() {
             <span className="font-display text-[17px] font-bold tracking-tight">ICS App Center</span>
           </div>
           <p className="max-w-xs text-sm leading-relaxed text-muted-foreground">
-            The marketplace for ICS tools. Listing data comes live from OnePass; this store keeps only public
-            listing metadata, categories, and reports you submit.
+            The marketplace for ICS tools — listings straight from OnePass, nothing extra kept here.
           </p>
         </div>
 
@@ -66,10 +65,10 @@ export function SiteFooter() {
         </nav>
 
         <div>
-          <h2 className="mb-3 text-sm font-semibold">Privacy in one line</h2>
+          <h2 className="mb-3 text-sm font-semibold">Privacy, in short</h2>
           <p className="text-sm leading-relaxed text-muted-foreground">
-            No passwords live here. Sign-in and consent happen on OnePass, and connections are remembered with a
-            hashed ID — never your student number or email.
+            Sign-in and consent happen on OnePass. Connections are remembered as a hash — never your student number
+            or email.
           </p>
         </div>
       </div>

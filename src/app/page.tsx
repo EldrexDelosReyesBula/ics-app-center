@@ -1,7 +1,6 @@
 "use client";
 
 import * as React from "react";
-import Image from "next/image";
 import Link from "next/link";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -120,11 +119,6 @@ export default function HomePage() {
 
   const isDefaultView = filter === "all" && query.trim() === "";
 
-  const verifiedRail = React.useMemo(
-    () => (isDefaultView ? store.visibleApps.filter((app) => app.developer.is_verified).slice(0, 10) : []),
-    [isDefaultView, store.visibleApps],
-  );
-
   // Admin-pinned featured apps win. Until admins pin any, surface verified
   // listings as featured picks (clearly sub-labeled) so the rail is never
   // empty on a healthy catalog — and never shows invented apps.
@@ -171,20 +165,10 @@ export default function HomePage() {
     <div className="container space-y-12 py-8 sm:py-12">
       {/* Hero */}
       <section aria-labelledby="storefront-heading" className="space-y-5">
-        <div className="flex flex-wrap items-center gap-4">
-          <Image
-            src="/logo.png"
-            alt="ICS App Center logo"
-            width={850}
-            height={631}
-            priority
-            className="h-14 w-auto object-contain sm:h-[4.5rem]"
-          />
-          <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
-            <Icon name="storefront" size={14} />
-            ICS OnePass ecosystem
-          </Badge>
-        </div>
+        <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
+          <Icon name="storefront" size={14} />
+          ICS OnePass ecosystem
+        </Badge>
         <h1 id="storefront-heading" className="max-w-2xl font-display text-4xl font-bold leading-[1.05] tracking-tight sm:text-5xl">
           Every ICS app. One sign-in.
         </h1>
@@ -307,6 +291,7 @@ export default function HomePage() {
           ))}
           {(["all", "member_only", "admin_only"] as Visibility[]).map((visibility) => {
             if (visibility === "admin_only" && !isAdmin) return null;
+            if (visibility === "member_only" && !signedIn) return null;
             const value = `vis:${visibility}` as Filter;
             const count = store.visibleApps.filter((app) => app.storeVisibility === visibility).length;
             return (
@@ -326,21 +311,6 @@ export default function HomePage() {
         </div>
         {activeCategory?.description ? <p className="text-sm text-muted-foreground">{activeCategory.description}</p> : null}
       </section>
-
-      {/* Verified rail */}
-      {verifiedRail.length > 0 ? (
-        <section aria-labelledby="verified-heading" className="space-y-3">
-          <h2 id="verified-heading" className="flex items-center gap-2 font-display text-xl font-semibold tracking-tight">
-            <Icon name="verified" size={22} className="text-primary" />
-            Verified by ICS
-          </h2>
-          <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
-            {verifiedRail.map((app) => (
-              <RailCard key={app.id} app={app} meta={`${app.developer.name ?? "ICS developer"} · Verified`} />
-            ))}
-          </div>
-        </section>
-      ) : null}
 
       {/* Recently added rail (only when OnePass provides dates) */}
       {recentRail.length > 0 ? (
@@ -479,7 +449,7 @@ export default function HomePage() {
         </div>
         <div className="grid gap-4 md:grid-cols-3">
           <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="hammer" size={22} />
             </span>
             <h3 className="mt-4 font-display text-lg font-semibold tracking-tight">Build for the ecosystem</h3>
@@ -504,7 +474,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="idCard" size={22} />
             </span>
             <h3 className="mt-4 font-display text-lg font-semibold tracking-tight">Join ICS on OnePass</h3>
@@ -529,7 +499,7 @@ export default function HomePage() {
           </div>
 
           <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
-            <span className="flex size-11 items-center justify-center rounded-xl bg-primary/10 text-primary">
+            <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="plugs" size={22} />
             </span>
             <h3 className="mt-4 font-display text-lg font-semibold tracking-tight">Extend OnePass</h3>
@@ -542,6 +512,12 @@ export default function HomePage() {
                 <Link href="/docs/developers">
                   <Icon name="book" size={15} />
                   Widgets, operators &amp; webhooks
+                </Link>
+              </Button>
+              <Button asChild size="sm" variant="outline">
+                <Link href="/docs/mcp">
+                  <Icon name="cpu" size={15} />
+                  MCP server guide
                 </Link>
               </Button>
             </div>

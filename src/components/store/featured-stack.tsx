@@ -2,7 +2,7 @@ import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
 import { AppLogo } from "./app-logo";
-import { CapabilityBadges, VerifiedBadge } from "./badges";
+import { CapabilityBadges, OnePassBadge } from "./badges";
 import { InstallButton } from "./install-button";
 import { clampText } from "@/lib/utils";
 import type { EnrichedApp } from "@/lib/types";
@@ -26,17 +26,7 @@ export function FeaturedStack({
   return (
     <div className="grid gap-6 lg:grid-cols-5">
       <div className="relative lg:col-span-3">
-        <div
-          aria-hidden="true"
-          className="stack-card absolute inset-0 rotate-[-1.6deg] rounded-xl border bg-primary/10"
-          style={{ transform: "rotate(-1.6deg)" }}
-        />
-        <div
-          aria-hidden="true"
-          className="stack-card absolute inset-0 rotate-[1.2deg] rounded-xl border bg-muted"
-          style={{ transform: "rotate(1.2deg)" }}
-        />
-        <article className="relative overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-6 text-zinc-50 shadow-md sm:p-8">
+        <article className="relative h-full overflow-hidden rounded-xl border border-zinc-800 bg-zinc-950 p-6 text-zinc-50 shadow-md sm:p-8">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-24 -top-24 size-64 rounded-full bg-primary/40 blur-3xl"
@@ -66,7 +56,7 @@ export function FeaturedStack({
             <CapabilityBadges app={hero} />
             <div className="flex flex-wrap items-center gap-3">
               <InstallButton app={hero} installed={installedIds.has(hero.id)} />
-              <VerifiedBadge app={hero} className="bg-emerald-500/15 text-emerald-300" />
+              <OnePassBadge appId={hero.id} variant="inline" className="h-6 bg-white/95 rounded-[4px]" />
             </div>
           </div>
         </article>

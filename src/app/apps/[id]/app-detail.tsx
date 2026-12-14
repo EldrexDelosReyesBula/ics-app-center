@@ -15,7 +15,7 @@ import { useInstalled } from "@/hooks/use-installed";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { AppLogo } from "@/components/store/app-logo";
-import { CapabilityBadges, VerifiedBadge, VisibilityBadge } from "@/components/store/badges";
+import { CapabilityBadges, OnePassBadge, VisibilityBadge } from "@/components/store/badges";
 import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
 import { ReportDialog } from "@/components/store/report-dialog";
@@ -142,7 +142,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-24 sm:size-28" textClassName="text-3xl" />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <VerifiedBadge app={app} />
+                <OnePassBadge appId={app.id} variant="card" className="h-9" />
                 <VisibilityBadge app={app} />
                 <CapabilityBadges app={app} />
                 {app.featured ? (

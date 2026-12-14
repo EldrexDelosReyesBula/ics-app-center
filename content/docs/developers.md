@@ -61,4 +61,18 @@ Responses: 202 stored · 401 bad secret · 503 not configured yet
 - Working privacy policy and terms links; broken links get reported and reviewed.
 - Request only the scopes you use today; expand later through OnePass scope review and users re-consent cleanly.
 
+## Official OnePass badge for your own site
+
+Render the live trust badge anywhere (it always reflects current OnePass status — Official ICS Tool, Verified by ICS, Pending, Suspended):
+
+```html
+<img src="https://onepass-gdbe.onrender.com/badges/{your_client_id}.svg?variant=inline" alt="OnePass trust badge" />
+```
+
+Variants: `compact` (170×24), `inline` (170×20), `card` (280×48, includes your app name).
+
+## Agents and MCP
+
+The official OnePass MCP server (`@icsnpc/onepass-mcp`) lets AI agents register apps, update redirect URIs/scopes, and diagnose errors with your PAT — see the [MCP server guide](/docs/mcp).
+
 Questions about judgment calls (categories, featuring, hiding)? See [For admins](/docs/admin-guide).

@@ -5,6 +5,7 @@ import { Icon } from "@/components/lyra/icon";
 import { AppLogo } from "./app-logo";
 import { InstallButton } from "./install-button";
 import { CapabilityBadges, VerifiedSeal } from "./badges";
+import { visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
 import type { EnrichedApp } from "@/lib/types";
 
@@ -52,7 +53,7 @@ export function AppCard({
           ) : null}
         </div>
 
-        <p className="line-clamp-3 min-h-[3.75rem] text-sm leading-relaxed text-muted-foreground">
+        <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
           {clampText(app.description, 170) || "No description provided by the developer yet."}
         </p>
 
@@ -61,14 +62,10 @@ export function AppCard({
 
       <div className="relative z-10 flex items-center justify-between gap-3 border-t bg-muted/40 px-5 py-3">
         <div className="min-w-0">
-          {showCategory && app.storeCategoryName ? (
-            <span className="block truncate text-[13px] font-medium">{app.storeCategoryName}</span>
-          ) : (
-            <span className="block text-[13px] font-medium capitalize">{app.storeVisibility.replace("_", " ")}</span>
-          )}
-          <span className="block truncate text-xs text-muted-foreground">
-            {installed ? "Connected on this device" : "via OnePass sign-in"}
+          <span className="block truncate text-[13px] font-medium">
+            {showCategory && app.storeCategoryName ? app.storeCategoryName : visibilityLabel(app.storeVisibility)}
           </span>
+          {installed ? <span className="block truncate text-xs text-emerald-600 dark:text-emerald-400">Connected</span> : null}
         </div>
         <InstallButton app={app} installed={installed} compact />
       </div>

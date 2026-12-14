@@ -52,3 +52,6 @@ firebase-adminsdk*.json
 
 # VS Code MCP config holds a live OnePass PAT — never commit
 .vscode/mcp.json
+
+.vercel
+.env*

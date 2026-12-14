@@ -66,6 +66,7 @@ export function InstallButton({ app, installed, compact = false, ...props }: Ins
     <>
       <Button
         type="button"
+        variant={compact ? "outline" : "default"}
         size={compact ? "sm" : "default"}
         onClick={() => setConsentOpen(true)}
         aria-label={`Connect ${app.name} with OnePass`}
