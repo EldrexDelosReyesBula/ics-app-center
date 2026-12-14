@@ -17,7 +17,7 @@ import { BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { FeaturedStack } from "@/components/store/featured-stack";
 import { InstallButton } from "@/components/store/install-button";
-import { RatingSummary } from "@/components/store/reviews";
+import { RatingSummary, Stars } from "@/components/store/reviews";
 import { RankCelebration } from "@/components/store/rank-celebration";
 import { ConnectCount } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
