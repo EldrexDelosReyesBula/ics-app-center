@@ -32,7 +32,12 @@ and homepage `https://icsapp-center.web.app`. Redirect URIs/scopes are unchanged
   - `FIREBASE_SERVICE_ACCOUNT_JSON` — Firebase console → Project settings →
     Service accounts → Generate new private key → paste single-line JSON.
     Without it, public browsing works but `/admin` writes and webhook
-    storage return 503 by design.
+    storage return 503 by design. (`FIREBASE_SERVICE_ACCOUNT_PATH` is the
+    local-dev alternative: a path to the JSON file on disk.)
+  - Never put a client **secret** (`op_live_sec_…`) in
+    `NEXT_PUBLIC_ONEPASS_CLIENT_ID` — that variable is public and ships in
+    the browser bundle. The App Center is a PKCE public client and needs
+    only its client **id** (`op_live_client_…`).
   - `APP_CENTER_WEBHOOK_SECRET` — copy from local `.env.local` (or generate a
     fresh 32-byte hex value) and keep the same value everywhere webhooks send.
   - `NEXT_PUBLIC_ONEPASS_CLIENT_ID=op_live_client_admfrs64ir`
@@ -137,5 +142,11 @@ at `/docs/developers/mcp` in OnePass Core.
 
 ## Updating the logo
 
-Replace `public/ics-app-center-logo.png`, then run `node scripts/process-logo.mjs`
-(regenerates transparent trimmed `logo.png` + `icon-512.png`), commit, redeploy.
+- Header/footer/OG mark: replace `public/ics-app-center-logo.png`, then run
+  `node scripts/process-logo.mjs` (regenerates transparent trimmed `logo.png`).
+- Favicon / PWA / apple icon: replace `public/icon.svg` (app-icon tile). The
+  same script rasterizes it to `icon-512.png`, `icon-192.png`, and
+  `apple-touch-icon.png`. Keep the SVG's embedded rasters small (≤768px,
+  palette PNG) so the served SVG stays lean.
+
+Commit, redeploy, then hard-refresh — favicons are cached aggressively.
