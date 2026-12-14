@@ -55,14 +55,22 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export async function toSessionUser(user: OnePassUser): Promise<SessionUser> {
   const userHash = await sha256Hex(user.sub);
   const role = typeof user.role === "string" ? user.role : null;
-  const pictureClaim =
-    (user.profile && typeof user.profile.photo_url === "string" ? user.profile.photo_url : null) ??
-    (typeof user.picture === "string" ? user.picture : null);
+  // Userinfo picture claims vary by scope flavor (picture / picture_thumb /
+  // avatar_url / nested profile.photo_url) — take the first usable https URL.
+  const rawClaims = user as unknown as Record<string, unknown>;
+  const profileClaim = (rawClaims.profile ?? null) as Record<string, unknown> | null;
+  const pictureCandidates = [
+    profileClaim && typeof profileClaim.photo_url === "string" ? profileClaim.photo_url : null,
+    typeof rawClaims.picture === "string" ? rawClaims.picture : null,
+    typeof rawClaims.avatar_url === "string" ? rawClaims.avatar_url : null,
+    typeof rawClaims.picture_thumb === "string" ? rawClaims.picture_thumb : null,
+  ];
+  const pictureClaim = pictureCandidates.find((value) => value !== null && isSafeHttpsUrl(value)) ?? null;
   return {
     sub: user.sub,
     name: typeof user.name === "string" && user.name ? user.name : null,
     email: typeof user.email === "string" && user.email ? user.email : null,
-    picture: pictureClaim && isSafeHttpsUrl(pictureClaim) ? pictureClaim : null,
+    picture: pictureClaim,
     role,
     status: typeof user.status === "string" && user.status ? user.status : null,
     userHash,

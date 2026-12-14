@@ -78,11 +78,11 @@ export function FeaturedStack({
       <div className="relative min-w-0 lg:col-span-3">
         {/* Stacked sheets behind the hero surface (CardShell effect). */}
         <div aria-hidden="true" className="absolute inset-0 translate-y-2 rotate-[0.6deg] rounded-xl bg-primary/25" />
-        <div aria-hidden="true" className="absolute inset-0 translate-y-1 -rotate-[0.4deg] rounded-xl bg-zinc-800/80" />
-        <article className="relative h-full overflow-hidden rounded-xl border border-zinc-700/60 bg-zinc-950 p-6 text-zinc-50 shadow-xl transition-transform duration-500 ease-spring hover:-translate-y-1 sm:p-8">
+        <div aria-hidden="true" className="absolute inset-0 translate-y-1 -rotate-[0.4deg] rounded-xl bg-zinc-200 dark:bg-zinc-800/80" />
+        <article className="relative h-full overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 text-zinc-950 shadow-xl transition-transform duration-500 ease-spring hover:-translate-y-1 dark:border-zinc-700/60 dark:bg-zinc-950 dark:text-zinc-50 sm:p-8">
           <div
             aria-hidden="true"
-            className="pointer-events-none absolute -right-24 -top-24 size-64 animate-float rounded-full bg-primary/40 blur-3xl"
+            className="pointer-events-none absolute -right-24 -top-24 size-64 animate-float rounded-full bg-primary/15 blur-3xl dark:bg-primary/40"
           />
           <div
             aria-hidden="true"
@@ -102,12 +102,12 @@ export function FeaturedStack({
                   {hero.name}
                 </Link>
               </h3>
-              <p className="mt-1 text-sm text-zinc-400">
+              <p className="mt-1 text-sm text-zinc-600 dark:text-zinc-400">
                 by {hero.developer.name ?? "ICS developer"}
                 {hero.storeCategoryName ? ` · ${hero.storeCategoryName}` : ""}
               </p>
             </div>
-            <p className="max-w-xl text-[15px] leading-relaxed text-zinc-300">
+            <p className="max-w-xl text-[15px] leading-relaxed text-zinc-700 dark:text-zinc-300">
               {clampText(hero.description, 260) || "No description provided by the developer yet."}
             </p>
             <CapabilityBadges app={hero} />
@@ -115,7 +115,7 @@ export function FeaturedStack({
               <InstallButton app={hero} installed={installedIds.has(hero.id)} />
               <RatingSummary stats={reviewStats?.[hero.id]} />
               {heroCount > 0 ? (
-                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-300">
+                <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-700 dark:text-zinc-300">
                   <Icon name="users" size={15} aria-hidden />
                   {heroCount === 1 ? "1 connected" : `${heroCount.toLocaleString()} connected`}
                 </span>
@@ -131,12 +131,12 @@ export function FeaturedStack({
                     aria-label={`Show ${app.name}`}
                     aria-current={index === active ? "true" : undefined}
                     className={cn(
-                      "h-2 rounded-full transition-[width] duration-500 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950",
-                      index === active ? "w-7 bg-[#d4af37]" : "w-2 bg-white/30 hover:bg-white/60",
+                      "h-2 rounded-full transition-[width] duration-500 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-background",
+                      index === active ? "w-7 bg-[#d4af37]" : "w-2 bg-zinc-900/20 hover:bg-zinc-900/40 dark:bg-white/30 dark:hover:bg-white/60",
                     )}
                   />
                 ))}
-                <span className="ml-1 text-[11px] font-medium tabular-nums text-zinc-500" aria-hidden="true">
+                <span className="ml-1 text-[11px] font-medium tabular-nums text-zinc-500 dark:text-zinc-500" aria-hidden="true">
                   {active + 1}/{count}
                 </span>
               </div>

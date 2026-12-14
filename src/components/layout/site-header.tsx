@@ -80,7 +80,7 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
         <span className="hidden max-w-32 truncate text-sm font-medium md:block">{user.name ?? "OnePass member"}</span>
         <span
           className={cn(
-            "hidden shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold lg:inline-flex",
+            "hidden shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold md:inline-flex",
             user.isAdmin
               ? "border-amber-500/40 bg-amber-500/15 text-amber-700 dark:text-amber-300"
               : user.role === "developer"

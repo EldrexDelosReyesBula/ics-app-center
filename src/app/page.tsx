@@ -16,6 +16,8 @@ import { AppCard } from "@/components/store/app-card";
 import { BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { FeaturedStack } from "@/components/store/featured-stack";
+import { InstallButton } from "@/components/store/install-button";
+import { RatingSummary, Stars } from "@/components/store/reviews";
 import { ConnectCount } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
@@ -150,6 +152,21 @@ export default function HomePage() {
       .sort((a, b) => a.name.localeCompare(b.name))
       .slice(0, 6);
   }, [isDefaultView, store.featuredApps.length, store.visibleApps]);
+
+  // Apple-style chart: rank by rating average, then review count, then
+  // connections. Always a full top-5 of the approved catalog in default view.
+  const topApps = React.useMemo(() => {
+    if (!isDefaultView) return [];
+    return [...store.visibleApps]
+      .sort(
+        (a, b) =>
+          (reviewStats[b.id]?.average ?? 0) - (reviewStats[a.id]?.average ?? 0) ||
+          (reviewStats[b.id]?.count ?? 0) - (reviewStats[a.id]?.count ?? 0) ||
+          (connectCounts[b.id] ?? 0) - (connectCounts[a.id] ?? 0) ||
+          a.name.localeCompare(b.name),
+      )
+      .slice(0, 5);
+  }, [isDefaultView, store.visibleApps, reviewStats, connectCounts]);
 
   const featuredToShow = store.featuredApps.length > 0 ? store.featuredApps : derivedFeatured;
   const featuredIsPinned = store.featuredApps.length > 0;
@@ -287,6 +304,60 @@ export default function HomePage() {
             </div>
           </div>
           <FeaturedStack apps={featuredToShow} installedIds={installedIds} connectCounts={connectCounts} reviewStats={reviewStats} />
+        </section>
+      ) : null}
+
+      {/* Top Apps chart (ranked like the App Store) */}
+      {isDefaultView && topApps.length > 0 && !store.isLoading ? (
+        <section aria-labelledby="top-heading" className="animate-fade-in-up space-y-4">
+          <div>
+            <h2 id="top-heading" className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight">
+              <Icon name="trend" size={24} className="text-primary" />
+              Top Apps
+            </h2>
+            <p className="text-sm text-muted-foreground">
+              Ranked by member ratings, then connections. Tap a rank to preview it in Featured, or open its listing.
+            </p>
+          </div>
+          <ol className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
+            {topApps.map((app, index) => (
+              <li key={app.id} className="flex min-w-0 items-center gap-3 p-3.5 transition-colors hover:bg-accent/40 sm:gap-4 sm:px-5">
+                <span
+                  aria-hidden="true"
+                  className={cn(
+                    "w-7 shrink-0 text-center font-display text-xl font-bold tabular-nums",
+                    index === 0 ? "text-[#b8912a] dark:text-gold" : "text-muted-foreground",
+                  )}
+                >
+                  {index + 1}
+                </span>
+                <BadgedAppLogo app={app} className="size-11" />
+                <div className="min-w-0 flex-1">
+                  <Link
+                    href={`/apps/${encodeURIComponent(app.id)}`}
+                    className="block truncate font-display text-[15px] font-semibold leading-tight underline-offset-4 hover:text-primary hover:underline"
+                    aria-label={`Rank ${index + 1}: ${app.name} details`}
+                  >
+                    {app.name}
+                  </Link>
+                  <p className="truncate text-[13px] text-muted-foreground">
+                    {app.developer.name ?? "ICS developer"}
+                    {app.storeCategoryName ? ` · ${app.storeCategoryName}` : ""}
+                  </p>
+                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                    {reviewStats[app.id] && reviewStats[app.id].count > 0 ? (
+                      <>
+                        <Stars value={reviewStats[app.id].average} size={13} />
+                        <RatingSummary stats={reviewStats[app.id]} />
+                      </>
+                    ) : null}
+                    <ConnectCount count={connectCounts[app.id]} className="text-xs" />
+                  </span>
+                </div>
+                <InstallButton app={app} installed={installedIds.has(app.id)} compact />
+              </li>
+            ))}
+          </ol>
         </section>
       ) : null}
 
