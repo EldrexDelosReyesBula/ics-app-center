@@ -1,3 +1,6 @@
+"use client";
+
+import * as React from "react";
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
@@ -5,14 +8,20 @@ import { BadgedAppLogo } from "./app-logo";
 import { CapabilityBadges, ConnectCount } from "./badges";
 import { InstallButton } from "./install-button";
 import { RatingSummary } from "./reviews";
-import { clampText } from "@/lib/utils";
+import { clampText, cn } from "@/lib/utils";
 import type { EnrichedApp, ReviewStats } from "@/lib/types";
 
+/** Seconds each featured pick stays in the hero before switching. */
+const ROTATE_MS = 5000;
+
 /**
- * Featured rail: the top pick rendered as a CardShell-style stacked card
+ * Featured rail: the active pick rendered as a CardShell-style stacked card
  * (layered sheets behind the hero surface), with the remaining picks as a
- * compact list. Only Firestore-featured apps appear here — when nothing is
- * featured the section is hidden rather than filled with invented picks.
+ * compact list. The hero auto-rotates through every featured app on a
+ * timeline (pause on hover/focus/hidden tab; static under reduced-motion);
+ * clicking a list row or a dot jumps straight to that pick. Only
+ * Firestore-featured apps appear here — when nothing is featured the
+ * section is hidden rather than filled with invented picks.
  */
 export function FeaturedStack({
   apps,
@@ -25,12 +34,47 @@ export function FeaturedStack({
   connectCounts?: Record<string, number>;
   reviewStats?: Record<string, ReviewStats>;
 }) {
-  if (apps.length === 0) return null;
-  const [hero, ...rest] = apps;
+  const [activeIndex, setActiveIndex] = React.useState(0);
+  const [paused, setPaused] = React.useState(false);
+  const [reduceMotion, setReduceMotion] = React.useState(false);
+
+  React.useEffect(() => {
+    const query = window.matchMedia("(prefers-reduced-motion: reduce)");
+    setReduceMotion(query.matches);
+    const onChange = (event: MediaQueryListEvent) => setReduceMotion(event.matches);
+    query.addEventListener("change", onChange);
+    return () => query.removeEventListener("change", onChange);
+  }, []);
+
+  const count = apps.length;
+  const active = count > 0 ? activeIndex % count : 0;
+
+  React.useEffect(() => {
+    if (count < 2 || paused || reduceMotion) return;
+    const timer = window.setInterval(() => {
+      if (!document.hidden) setActiveIndex((index) => (index + 1) % count);
+    }, ROTATE_MS);
+    return () => window.clearInterval(timer);
+  }, [count, paused, reduceMotion, active]);
+
+  if (count === 0) return null;
+  const hero = apps[active];
   const heroCount = connectCounts?.[hero.id] ?? 0;
+  // Remaining picks in rotation order (next up first), capped like before.
+  const others = apps
+    .map((app, index) => ({ app, index }))
+    .filter(({ index }) => index !== active)
+    .sort((a, b) => (a.index - active + count) % count - ((b.index - active + count) % count))
+    .slice(0, 4);
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+    <div
+      className="grid grid-cols-1 gap-6 lg:grid-cols-5"
+      onMouseEnter={() => setPaused(true)}
+      onMouseLeave={() => setPaused(false)}
+      onFocus={() => setPaused(true)}
+      onBlur={() => setPaused(false)}
+    >
       <div className="relative min-w-0 lg:col-span-3">
         {/* Stacked sheets behind the hero surface (CardShell effect). */}
         <div aria-hidden="true" className="absolute inset-0 translate-y-2 rotate-[0.6deg] rounded-xl bg-primary/25" />
@@ -44,7 +88,7 @@ export function FeaturedStack({
             aria-hidden="true"
             className="pointer-events-none absolute -bottom-32 -left-16 size-56 rounded-full bg-[#d4af37]/15 blur-3xl"
           />
-          <div className="relative flex flex-col gap-5">
+          <div key={hero.id} className="animate-spring-pop relative flex flex-col gap-5">
             <div className="flex items-start justify-between gap-4">
               <BadgedAppLogo app={hero} className="size-20 border-zinc-700" textClassName="text-2xl" />
               <Badge className="bg-[#d4af37] text-zinc-950 shadow-sm hover:bg-[#d4af37]/90">
@@ -77,19 +121,47 @@ export function FeaturedStack({
                 </span>
               ) : null}
             </div>
+            {count > 1 ? (
+              <div className="flex items-center gap-2 pt-1" role="group" aria-label="Featured picks">
+                {apps.map((app, index) => (
+                  <button
+                    key={app.id}
+                    type="button"
+                    onClick={() => setActiveIndex(index)}
+                    aria-label={`Show ${app.name}`}
+                    aria-current={index === active ? "true" : undefined}
+                    className={cn(
+                      "h-2 rounded-full transition-[width] duration-500 ease-spring focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[#d4af37] focus-visible:ring-offset-2 focus-visible:ring-offset-zinc-950",
+                      index === active ? "w-7 bg-[#d4af37]" : "w-2 bg-white/30 hover:bg-white/60",
+                    )}
+                  />
+                ))}
+                <span className="ml-1 text-[11px] font-medium tabular-nums text-zinc-500" aria-hidden="true">
+                  {active + 1}/{count}
+                </span>
+              </div>
+            ) : null}
           </div>
         </article>
       </div>
 
-      {rest.length > 0 ? (
+      {others.length > 0 ? (
         <ul className="flex min-w-0 flex-col gap-3 lg:col-span-2" aria-label="More featured apps">
-          {rest.slice(0, 4).map((app) => (
+          {others.map(({ app, index }) => (
             <li key={app.id}>
-              <article className="rim-card sheen flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lift hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4">
+              <article
+                onClick={() => setActiveIndex(index)}
+                className="rim-card sheen lift flex min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4"
+                title={`Show ${app.name} in the featured spot`}
+              >
                 <BadgedAppLogo app={app} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <h4 className="flex items-center gap-1.5 truncate font-display text-[15px] font-semibold">
-                    <Link href={`/apps/${encodeURIComponent(app.id)}`} className="truncate underline-offset-4 hover:text-primary hover:underline">
+                    <Link
+                      href={`/apps/${encodeURIComponent(app.id)}`}
+                      onClick={(event) => event.stopPropagation()}
+                      className="truncate underline-offset-4 hover:text-primary hover:underline"
+                    >
                       {app.name}
                     </Link>
                   </h4>
@@ -102,7 +174,9 @@ export function FeaturedStack({
                     <RatingSummary stats={reviewStats?.[app.id]} />
                   </span>
                 </div>
-                <InstallButton app={app} installed={installedIds.has(app.id)} compact />
+                <span onClick={(event) => event.stopPropagation()}>
+                  <InstallButton app={app} installed={installedIds.has(app.id)} compact />
+                </span>
               </article>
             </li>
           ))}
