@@ -5,6 +5,7 @@ import {
   collection,
   deleteDoc,
   doc,
+  getDoc,
   getDocs,
   onSnapshot,
   orderBy,
@@ -21,6 +22,8 @@ import type {
   AppReportInput,
   FeaturedEntry,
   InstallRecord,
+  ReviewRecord,
+  ReviewStats,
   StoreCategory,
   Visibility,
 } from "./types";
@@ -42,6 +45,7 @@ export const COLLECTION_NAMES = {
   appOverrides: "app_overrides",
   reports: "reports",
   installs: "installs",
+  reviews: "reviews",
 } as const;
 
 const VISIBILITIES: Visibility[] = ["all", "member_only", "admin_only"];
@@ -237,6 +241,129 @@ export async function fetchUserInstalls(userHash: string): Promise<InstallRecord
       installedAt: timestampToIso(data.installedAt ?? data.updatedAt),
     };
   });
+}
+
+/* ------------------------------------------------------------------ */
+/* Reviews & ratings (anonymous: hashed reviewer ids only)             */
+/* ------------------------------------------------------------------ */
+
+function reviewDocId(reviewerHash: string, appId: string): string {
+  return `${reviewerHash}_${appId}`;
+}
+
+function toReviewRecord(snapId: string, data: Record<string, unknown>, currentUserHash?: string | null): ReviewRecord {
+  const reviewerHash = typeof data.reviewerHash === "string" ? data.reviewerHash : "";
+  return {
+    id: snapId,
+    appId: typeof data.appId === "string" ? data.appId : snapId.split("_").slice(1).join("_"),
+    rating: typeof data.rating === "number" ? data.rating : 0,
+    body: typeof data.body === "string" ? data.body : "",
+    createdAt: timestampToIso(data.createdAt ?? data.updatedAt),
+    updatedAt: timestampToIso(data.updatedAt ?? data.createdAt),
+    ...(currentUserHash ? { mine: reviewerHash === currentUserHash } : {}),
+  };
+}
+
+/** Subscribe to aggregated rating stats for every reviewed app. */
+export function subscribeReviewStats(
+  onData: (stats: Record<string, ReviewStats>) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData({});
+      return;
+    }
+    unsubscribe = onSnapshot(
+      collection(db, COLLECTION_NAMES.reviews),
+      (snapshot) => {
+        const stats: Record<string, ReviewStats> = {};
+        for (const snap of snapshot.docs) {
+          const data = snap.data() as Record<string, unknown>;
+          const appId = typeof data.appId === "string" ? data.appId : snap.id.split("_").slice(1).join("_");
+          const rating = typeof data.rating === "number" ? Math.round(data.rating) : 0;
+          if (!appId || rating < 1 || rating > 5) continue;
+          const entry = (stats[appId] ??= { average: 0, count: 0, distribution: {} });
+          entry.count += 1;
+          entry.average += rating;
+          entry.distribution[rating] = (entry.distribution[rating] ?? 0) + 1;
+        }
+        for (const entry of Object.values(stats)) {
+          entry.average = entry.count > 0 ? entry.average / entry.count : 0;
+        }
+        onData(stats);
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/** Subscribe to one app's reviews (newest first). Hashes are stripped. */
+export function subscribeReviewsForApp(
+  appId: string,
+  currentUserHash: string | null,
+  onData: (reviews: ReviewRecord[]) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db || !appId) {
+      onData([]);
+      return;
+    }
+    // Single-field filter + client-side sort: works before the composite
+    // index finishes building (firestore.indexes.json declares it too).
+    unsubscribe = onSnapshot(
+      query(collection(db, COLLECTION_NAMES.reviews), where("appId", "==", appId)),
+      (snapshot) => {
+        const reviews = snapshot.docs.map((snap) => toReviewRecord(snap.id, snap.data() as Record<string, unknown>, currentUserHash));
+        reviews.sort((a, b) => b.createdAt.localeCompare(a.createdAt));
+        onData(reviews);
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/**
+ * Create or update the caller's review for an app (one per user per app).
+ * Stores only the hash — never a name, email, or student number.
+ */
+export async function submitReview(
+  reviewerHash: string,
+  appId: string,
+  input: { rating: number; body: string },
+): Promise<void> {
+  const db = await getDb();
+  if (!db || !reviewerHash) throw new Error("You need to sign in with OnePass to leave a review.");
+  const rating = Math.min(5, Math.max(1, Math.round(input.rating)));
+  const body = input.body.trim().slice(0, 1000);
+  const ref = doc(db, COLLECTION_NAMES.reviews, reviewDocId(reviewerHash, appId));
+  const existing = await getDoc(ref);
+  if (existing.exists()) {
+    await setDoc(ref, { rating, body, updatedAt: serverTimestamp() }, { merge: true });
+  } else {
+    await setDoc(ref, {
+      appId,
+      rating,
+      body,
+      reviewerHash,
+      createdAt: serverTimestamp(),
+      updatedAt: serverTimestamp(),
+    });
+  }
+}
+
+/** Delete the caller's own review for an app. */
+export async function deleteReview(reviewerHash: string, appId: string): Promise<void> {
+  const db = await getDb();
+  if (!db || !reviewerHash) return;
+  await deleteDoc(doc(db, COLLECTION_NAMES.reviews, reviewDocId(reviewerHash, appId)));
 }
 
 /* ------------------------------------------------------------------ */

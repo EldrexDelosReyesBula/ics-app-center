@@ -1,5 +1,6 @@
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
+import { onepassBaseUrl } from "@/lib/env";
 import { acceptsOperators, hasCardShell, isAdminSystemApp, visibilityLabel } from "@/lib/store";
 import type { EnrichedApp, PublicApp, TrustBadgeType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -120,6 +121,36 @@ export function ConnectCount({
       <Icon name="users" size={15} aria-hidden />
       {count === 1 ? "1 connected" : `${count.toLocaleString()} connected`}
     </span>
+  );
+}
+
+/**
+ * Live OnePass trust pill from the badge endpoint
+ * (GET /badges/{client_id}.svg?variant=inline|card) — the classic
+ * “OnePass | Verified by ICS” pill developers embed on their own sites.
+ * Shown alongside the Neocities seal: seal = tier at a glance, pill =
+ * the canonical embeddable proof. Dimensions: inline 170×20, card 280×48.
+ */
+export function OnePassBadge({
+  appId,
+  variant = "inline",
+  className,
+}: {
+  appId: string;
+  variant?: "inline" | "card";
+  className?: string;
+}) {
+  const dims = variant === "card" ? { width: 280, height: 48 } : { width: 170, height: 20 };
+  return (
+    // eslint-disable-next-line @next/next/no-img-element -- live SVG badge endpoint
+    <img
+      src={`${onepassBaseUrl}/badges/${encodeURIComponent(appId)}.svg?variant=${variant}`}
+      alt="OnePass trust badge"
+      width={dims.width}
+      height={dims.height}
+      loading="lazy"
+      className={cn("h-6 w-auto max-w-full", variant === "card" && "h-10", className)}
+    />
   );
 }
 

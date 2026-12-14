@@ -10,6 +10,7 @@ import { Icon } from "@/components/lyra/icon";
 import { useSession } from "@/components/providers/auth-provider";
 import { useInstalled } from "@/hooks/use-installed";
 import { useInstallCounts } from "@/hooks/use-install-counts";
+import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { AppLogo } from "@/components/store/app-logo";
@@ -19,10 +20,10 @@ import { ConnectCount, TrustBadgeSeal } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
-import type { EnrichedApp, Visibility } from "@/lib/types";
+import type { EnrichedApp, ReviewStats, Visibility } from "@/lib/types";
 
 type Filter = "all" | `cat:${string}` | `vis:${Visibility}`;
-type SortKey = "name-asc" | "name-desc" | "scopes-asc" | "scopes-desc" | "connected-desc";
+type SortKey = "name-asc" | "name-desc" | "scopes-asc" | "scopes-desc" | "connected-desc" | "rating-desc";
 
 const selectClass =
   "h-10 appearance-none rounded-xl border border-input bg-background py-2 pl-3 pr-9 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background";
@@ -43,7 +44,12 @@ function matchesQuery(app: EnrichedApp, query: string): boolean {
   return q.split(/\s+/).every((word) => haystack.includes(word));
 }
 
-function sortApps(apps: EnrichedApp[], sort: SortKey, connectCounts?: Record<string, number>): EnrichedApp[] {
+function sortApps(
+  apps: EnrichedApp[],
+  sort: SortKey,
+  connectCounts?: Record<string, number>,
+  reviewStats?: Record<string, ReviewStats>,
+): EnrichedApp[] {
   const copy = [...apps];
   switch (sort) {
     case "name-desc":
@@ -56,6 +62,13 @@ function sortApps(apps: EnrichedApp[], sort: SortKey, connectCounts?: Record<str
       return copy.sort(
         (a, b) =>
           (connectCounts?.[b.id] ?? 0) - (connectCounts?.[a.id] ?? 0) || a.name.localeCompare(b.name),
+      );
+    case "rating-desc":
+      return copy.sort(
+        (a, b) =>
+          (reviewStats?.[b.id]?.average ?? 0) - (reviewStats?.[a.id]?.average ?? 0) ||
+          (reviewStats?.[b.id]?.count ?? 0) - (reviewStats?.[a.id]?.count ?? 0) ||
+          a.name.localeCompare(b.name),
       );
     default:
       return copy.sort((a, b) => a.name.localeCompare(b.name));
@@ -86,6 +99,7 @@ export default function HomePage() {
   const session = useSession();
   const { installedIds } = useInstalled();
   const connectCounts = useInstallCounts();
+  const reviewStats = useReviewStats();
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [sort, setSort] = React.useState<SortKey>("name-asc");
@@ -122,8 +136,8 @@ export default function HomePage() {
       list = list.filter((app) => app.storeVisibility === visibility);
     }
     list = list.filter((app) => matchesQuery(app, query));
-    return sortApps(list, sort, connectCounts);
-  }, [store.visibleApps, filter, query, sort, connectCounts]);
+    return sortApps(list, sort, connectCounts, reviewStats);
+  }, [store.visibleApps, filter, query, sort, connectCounts, reviewStats]);
 
   const isDefaultView = filter === "all" && query.trim() === "";
 
@@ -273,7 +287,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <FeaturedStack apps={featuredToShow} installedIds={installedIds} connectCounts={connectCounts} />
+          <FeaturedStack apps={featuredToShow} installedIds={installedIds} connectCounts={connectCounts} reviewStats={reviewStats} />
         </section>
       ) : null}
 
@@ -350,6 +364,7 @@ export default function HomePage() {
                 <option value="name-asc">Name A–Z</option>
                 <option value="name-desc">Name Z–A</option>
                 <option value="connected-desc">Most connected</option>
+                <option value="rating-desc">Highest rated</option>
                 <option value="scopes-asc">Fewest permissions</option>
                 <option value="scopes-desc">Most permissions</option>
               </select>
@@ -435,7 +450,7 @@ export default function HomePage() {
                 className="animate-fade-in-up"
                 style={{ animationDelay: `${Math.min(index, 11) * 45}ms` }}
               >
-                <AppCard app={app} installed={installedIds.has(app.id)} connectCount={connectCounts[app.id]} />
+                <AppCard app={app} installed={installedIds.has(app.id)} connectCount={connectCounts[app.id]} reviewStats={reviewStats[app.id]} />
               </div>
             ))}
           </div>

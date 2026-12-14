@@ -13,10 +13,12 @@ import { useSession } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { useInstalled } from "@/hooks/use-installed";
 import { useInstallCounts } from "@/hooks/use-install-counts";
+import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { AppLogo } from "@/components/store/app-logo";
-import { CapabilityBadges, TrustBadge, VisibilityBadge } from "@/components/store/badges";
+import { CapabilityBadges, OnePassBadge, TrustBadge, VisibilityBadge } from "@/components/store/badges";
+import { ReviewsSection } from "@/components/store/reviews";
 import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
 import { ReportDialog } from "@/components/store/report-dialog";
@@ -52,6 +54,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
   const session = useSession();
   const { installedIds, forgetInstall } = useInstalled();
   const connectCounts = useInstallCounts();
+  const reviewStats = useReviewStats();
   const { toast } = useToast();
   const router = useRouter();
   const pathname = usePathname();
@@ -145,7 +148,8 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-24 sm:size-28" textClassName="text-3xl" />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <TrustBadge app={app} size="lg" />
+                <TrustBadge app={app} size="lg" className="border-border bg-muted/50 backdrop-blur-none" />
+                <OnePassBadge appId={app.id} variant="inline" className="h-8 rounded-md border shadow-sm" />
                 <VisibilityBadge app={app} />
                 <CapabilityBadges app={app} />
                 {app.featured ? (
@@ -264,6 +268,8 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             </CardContent>
           </Card>
 
+          <ReviewsSection app={app} />
+
           {similar.length > 0 ? (
             <section aria-labelledby="similar-heading" className="space-y-3">
               <h2 id="similar-heading" className="font-display text-xl font-semibold tracking-tight">
@@ -271,7 +277,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {similar.map((entry) => (
-                  <AppCard key={entry.id} app={entry} installed={installedIds.has(entry.id)} showCategory={false} connectCount={connectCounts[entry.id]} />
+                  <AppCard key={entry.id} app={entry} installed={installedIds.has(entry.id)} showCategory={false} connectCount={connectCounts[entry.id]} reviewStats={reviewStats[entry.id]} />
                 ))}
               </div>
             </section>

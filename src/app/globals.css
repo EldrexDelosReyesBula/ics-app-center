@@ -66,6 +66,13 @@
     scroll-behavior: smooth;
   }
 
+  /* Safety net against horizontal scroll on small screens (decorative
+     rotations, wide rails). `clip` preserves sticky positioning. */
+  html,
+  body {
+    overflow-x: clip;
+  }
+
   body {
     @apply bg-background font-sans text-foreground antialiased;
     text-rendering: optimizeLegibility;
@@ -219,5 +226,13 @@
   .glass-refract {
     backdrop-filter: blur(14px) saturate(1.5);
     -webkit-backdrop-filter: blur(14px) saturate(1.5);
+  }
+
+  /* Long URLs/code in guides must wrap, never stretch the page. */
+  .markdown-doc p,
+  .markdown-doc li,
+  .markdown-doc td,
+  .markdown-doc code {
+    overflow-wrap: anywhere;
   }
 }

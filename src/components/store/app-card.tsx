@@ -5,9 +5,10 @@ import { Icon } from "@/components/lyra/icon";
 import { AppLogo } from "./app-logo";
 import { InstallButton } from "./install-button";
 import { CapabilityBadges, ConnectCount, TrustBadgeSeal } from "./badges";
+import { RatingSummary } from "./reviews";
 import { visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
-import type { EnrichedApp } from "@/lib/types";
+import type { EnrichedApp, ReviewStats } from "@/lib/types";
 
 /**
  * Storefront app card (Google Play density, Lyra geometry).
@@ -20,11 +21,13 @@ export function AppCard({
   installed,
   showCategory = true,
   connectCount,
+  reviewStats,
 }: {
   app: EnrichedApp;
   installed: boolean;
   showCategory?: boolean;
   connectCount?: number;
+  reviewStats?: ReviewStats;
 }) {
   const href = `/apps/${encodeURIComponent(app.id)}`;
   return (
@@ -73,6 +76,7 @@ export function AppCard({
           ) : connectCount && connectCount > 0 ? (
             <ConnectCount count={connectCount} className="text-xs" />
           ) : null}
+          <RatingSummary stats={reviewStats} className="mt-0.5" />
         </div>
         <InstallButton app={app} installed={installed} compact />
       </div>

@@ -29,8 +29,8 @@ export function DocsLayout({ children }: { children: React.ReactNode }) {
     );
 
   return (
-    <div className="container grid gap-10 py-8 sm:py-10 lg:grid-cols-[250px_minmax(0,1fr)]">
-      <aside className="lg:sticky lg:top-24 lg:self-start">
+    <div className="container grid grid-cols-1 gap-10 py-8 sm:py-10 lg:grid-cols-[250px_minmax(0,1fr)]">
+      <aside className="min-w-0 lg:sticky lg:top-24 lg:self-start">
         <nav aria-label="Documentation" className="no-scrollbar -mx-4 flex gap-1 overflow-x-auto px-4 pb-2 lg:mx-0 lg:flex-col lg:overflow-visible lg:px-0 lg:pb-0">
           {DOC_NAV.map((item) => (
             <Link key={item.href} href={item.href} aria-current={pathname === item.href ? "page" : undefined} className={cn(linkClass(item.href), "shrink-0")}>
@@ -58,7 +58,7 @@ export function DocsLayout({ children }: { children: React.ReactNode }) {
         </Card>
       </aside>
 
-      <article className="min-w-0 max-w-3xl space-y-6">{children}</article>
+      <article className="markdown-doc min-w-0 max-w-3xl space-y-6">{children}</article>
     </div>
   );
 }

@@ -102,6 +102,30 @@ export interface AppReportInput {
   reporterHash: string | null;
 }
 
+/**
+ * A community review. Keyed `${reviewerHash}_${appId}` (one per user per
+ * app, editable). Reviewer identity never leaves the store: only the
+ * SHA-256 hash is stored, and listings show "ICS member" + date.
+ */
+export interface ReviewRecord {
+  id: string;
+  appId: string;
+  rating: number; // 1–5
+  body: string;
+  createdAt: string; // ISO
+  updatedAt: string; // ISO
+  /** True when the record belongs to the current signed-in user. */
+  mine?: boolean;
+}
+
+/** Aggregated rating stats for one app (public). */
+export interface ReviewStats {
+  average: number;
+  count: number;
+  /** rating (1–5) → number of reviews */
+  distribution: Record<number, number>;
+}
+
 /** An install record. Keyed by a SHA-256 hash of the OnePass sub — no PII. */
 export interface InstallRecord {
   id: string;

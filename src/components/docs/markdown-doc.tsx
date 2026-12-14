@@ -73,7 +73,7 @@ const components: Components = {
 
 export function MarkdownDoc({ source }: { source: string }) {
   return (
-    <div className="space-y-6">
+    <div className="markdown-doc space-y-6">
       <ReactMarkdown remarkPlugins={[remarkGfm]} components={components}>
         {source}
       </ReactMarkdown>

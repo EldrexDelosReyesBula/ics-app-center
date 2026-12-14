@@ -36,6 +36,11 @@ const collectedRows: [string, string, string][] = [
     "Stored in Firestore so “Connected” state stays consistent. One-way hash only — raw IDs are never stored. Deleted when you forget the connection on the app page.",
   ],
   [
+    "Reviews & ratings you submit",
+    "App ID, star rating (1–5), free-text review (optional), timestamps, and a SHA-256 hash of your OnePass subject ID. One review per person per app; you can edit or delete it anytime.",
+    "Stored in Firestore and shown publicly as anonymous reviews (“ICS member”) plus per-app averages. Your hash is never displayed and no name, email, or student number is stored with a review.",
+  ],
+  [
     "Webhook receipts",
     "Event name, app ID, received timestamp, and payload field names.",
     "Stored for MCP/agent and OnePass event delivery. Request bodies are never stored.",
@@ -52,6 +57,7 @@ const storageRows: [string, string][] = [
   ["Connected list (signed out)", "localStorage, this browser only"],
   ["OnePass SDK session + PKCE state/verifiers", "Browser session storage via the official SDK; cleared on sign-out"],
   ["Hashed install record (signed in)", "Firestore installs collection — hash + app ID + timestamps only. Shown publicly only as an aggregated “N connected” count per app; individual records are never displayed."],
+  ["Reviews & ratings (signed in)", "Firestore reviews collection — hash + app ID + rating + optional text. Shown publicly as anonymous reviews and averages; hashes never displayed."],
 ];
 
 export default function PrivacyPage() {
