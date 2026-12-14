@@ -11,7 +11,7 @@ import { currentAccessToken, useSession } from "@/components/providers/auth-prov
 import { useToast } from "@/components/providers/toast-provider";
 import { useInstalled } from "@/hooks/use-installed";
 import { useStoreData } from "@/hooks/use-store-data";
-import { AppLogo } from "@/components/store/app-logo";
+import { AppLogo, BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { scopeInfo } from "@/lib/scopes";
 import { onepassBaseUrl } from "@/lib/env";
@@ -118,8 +118,8 @@ export default function ConnectedAppsPage() {
   }
 
   return (
-    <div className="container max-w-4xl space-y-8 py-10 sm:py-12">
-      <header className="space-y-2">
+    <div className="container max-w-6xl space-y-8 py-10 sm:py-12">
+      <header className="space-y-3">
         <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Connected apps</h1>
         <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
           Apps you have authorized with your OnePass account — live from OnePass. Review granted permissions here,
@@ -129,12 +129,24 @@ export default function ConnectedAppsPage() {
           </a>{" "}
           for pause and data-deletion controls.
         </p>
+        {items && items.length > 0 ? (
+          <div className="flex flex-wrap gap-2" aria-label="Connection summary">
+            <Badge variant="secondary" className="px-3 py-1 text-[13px]">
+              <Icon name="plugs" size={14} />
+              {items.length} connected app{items.length === 1 ? "" : "s"}
+            </Badge>
+            <Badge variant="secondary" className="px-3 py-1 text-[13px]">
+              <Icon name="check" size={14} />
+              {items.filter((item) => (item.status ?? "active").toLowerCase() === "active").length} active
+            </Badge>
+          </div>
+        ) : null}
       </header>
 
       {session.status === "loading" || (session.status === "authenticated" && items === null) ? (
-        <div className="space-y-3" aria-label="Loading connected apps">
-          {Array.from({ length: 3 }).map((_, index) => (
-            <Skeleton key={index} className="h-28" />
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-2" aria-label="Loading connected apps">
+          {Array.from({ length: 4 }).map((_, index) => (
+            <Skeleton key={index} className="h-44" />
           ))}
         </div>
       ) : session.status === "anonymous" ? (
@@ -183,64 +195,89 @@ export default function ConnectedAppsPage() {
           </Button>
         </EmptyState>
       ) : (
-        <ul className="space-y-3">
-          {(items ?? []).map((item) => {
+        <ul className="grid grid-cols-1 gap-4 lg:grid-cols-2">
+          {(items ?? []).map((item, index) => {
             const catalogApp: EnrichedApp | undefined = item.client_id ? catalogByClientId.get(item.client_id) : undefined;
             const displayName = item.name ?? catalogApp?.name ?? "Unknown app";
             const busy = busyId === item.client_id;
+            const description = item.description || catalogApp?.description;
             return (
-              <li key={item.client_id ?? displayName}>
-                <Card className="p-5">
-                  <div className="flex flex-wrap items-start gap-4">
-                    <AppLogo
-                      name={displayName}
-                      logoUrl={item.logo_url ?? catalogApp?.logo_url ?? null}
-                      appId={item.client_id ?? displayName}
-                      className="size-14"
-                    />
-                    <div className="min-w-32 flex-1">
-                      <h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold leading-tight">
-                        {catalogApp && item.client_id ? (
-                          <Link href={`/apps/${encodeURIComponent(item.client_id)}`} className="underline-offset-4 hover:text-primary hover:underline">
-                            {displayName}
-                          </Link>
-                        ) : (
-                          displayName
-                        )}
-                        <Badge variant={statusBadge(item.status).variant}>
-                          <Icon name="check" size={13} weight="bold" />
-                          {statusBadge(item.status).label}
-                        </Badge>
-                        {item.environment === "test" ? <Badge variant="outline">Test</Badge> : null}
-                      </h2>
-                      <p className="mt-0.5 text-sm text-muted-foreground">
-                        {item.granted_at ? `Connected ${formatDate(item.granted_at)}` : "Connected via OnePass"}
-                        {catalogApp?.developer.name ? ` · by ${catalogApp.developer.name}` : ""}
-                      </p>
-                      {item.description || catalogApp?.description ? (
-                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-                          {item.description ?? catalogApp?.description}
+              <li key={item.client_id ?? displayName} className="animate-fade-in-up min-w-0" style={{ animationDelay: `${Math.min(index, 11) * 45}ms` }}>
+                <Card className="lift flex h-full flex-col overflow-hidden hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-lg">
+                  <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
+                    <div className="flex min-w-0 items-start gap-3.5">
+                      {catalogApp ? (
+                        <BadgedAppLogo app={catalogApp} className="size-14" />
+                      ) : (
+                        <AppLogo
+                          name={displayName}
+                          logoUrl={item.logo_url ?? null}
+                          appId={item.client_id ?? displayName}
+                          className="size-14"
+                        />
+                      )}
+                      <div className="min-w-0 flex-1">
+                        <h2 className="flex flex-wrap items-center gap-2 font-display text-[17px] font-semibold leading-tight tracking-tight">
+                          {catalogApp && item.client_id ? (
+                            <Link href={`/apps/${encodeURIComponent(item.client_id)}`} className="truncate underline-offset-4 hover:text-primary hover:underline">
+                              {displayName}
+                            </Link>
+                          ) : (
+                            <span className="truncate">{displayName}</span>
+                          )}
+                          <Badge variant={statusBadge(item.status).variant} className="shrink-0">
+                            <Icon name="check" size={13} weight="bold" />
+                            {statusBadge(item.status).label}
+                          </Badge>
+                          {item.environment === "test" ? <Badge variant="outline" className="shrink-0">Test</Badge> : null}
+                        </h2>
+                        <p className="mt-1 truncate text-[13px] text-muted-foreground">
+                          {item.granted_at ? `Connected ${formatDate(item.granted_at)}` : "Connected via OnePass"}
+                          {catalogApp?.developer.name ? ` · by ${catalogApp.developer.name}` : ""}
                         </p>
+                      </div>
+                      {catalogApp && item.client_id ? (
+                        <Button asChild size="sm" variant="outline" className="shrink-0 max-sm:hidden">
+                          <Link href={`/apps/${encodeURIComponent(item.client_id)}`}>
+                            View listing
+                            <Icon name="external" size={13} />
+                          </Link>
+                        </Button>
                       ) : null}
                     </div>
+
+                    {description ? (
+                      <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">{description}</p>
+                    ) : null}
+
+                    {item.granted_scopes.length > 0 ? (
+                      <div>
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Permissions granted · {item.granted_scopes.length}
+                        </h3>
+                        <ul className="mt-2 flex flex-wrap gap-1.5" aria-label={`Permissions granted to ${displayName}`}>
+                          {item.granted_scopes.map((scope) => (
+                            <li
+                              key={scope}
+                              className="inline-flex items-center gap-1.5 rounded-full border bg-muted/60 py-1 pl-2 pr-2.5 text-[13px]"
+                              title={scopeInfo(scope).description}
+                            >
+                              <Icon name="check" size={13} weight="bold" className="shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden />
+                              <span className="font-medium">{scopeInfo(scope).label}</span>
+                              <code className="font-mono text-[11px] text-muted-foreground">{scope}</code>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
                   </div>
 
-                  {item.granted_scopes.length > 0 ? (
-                    <ul className="mt-4 space-y-1.5" aria-label={`Permissions granted to ${displayName}`}>
-                      {item.granted_scopes.map((scope) => (
-                        <li key={scope} className="flex flex-wrap items-baseline gap-x-2 text-sm">
-                          <Icon name="check" size={15} weight="bold" className="translate-y-0.5 text-primary" />
-                          <span className="font-medium">{scopeInfo(scope).label}</span>
-                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{scope}</code>
-                        </li>
-                      ))}
-                    </ul>
-                  ) : null}
-
-                  <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                  <div className="relative z-10 flex flex-wrap items-center gap-2 border-t bg-muted/40 px-5 py-3">
                     {confirmingId === item.client_id ? (
                       <>
-                        <span className="self-center text-sm text-muted-foreground">Revoke {displayName}? It loses access immediately.</span>
+                        <span className="min-w-0 flex-1 truncate text-sm text-muted-foreground">
+                          Revoke {displayName}? It loses access immediately.
+                        </span>
                         <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => void handleRevoke(item)}>
                           {busy ? "Revoking…" : "Revoke access"}
                         </Button>
@@ -250,20 +287,27 @@ export default function ConnectedAppsPage() {
                       </>
                     ) : (
                       <>
-                        <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmingId(item.client_id)}>
-                          <Icon name="trash" size={15} />
-                          Revoke
-                        </Button>
                         <a
                           href={`${onepassBaseUrl}/onepass/apps`}
                           target="_blank"
                           rel="noopener noreferrer"
-                          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                          className="inline-flex min-w-0 items-center gap-1.5 truncate rounded-xl px-2 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
                         >
                           <Icon name="gear" size={15} />
                           More controls in OnePass
                           <Icon name="external" size={13} />
                         </a>
+                        <span className="flex-1" />
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          className="shrink-0 border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive"
+                          onClick={() => setConfirmingId(item.client_id)}
+                        >
+                          <Icon name="trash" size={15} />
+                          Revoke
+                        </Button>
                       </>
                     )}
                   </div>
