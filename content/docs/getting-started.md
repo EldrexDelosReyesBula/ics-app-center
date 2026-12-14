@@ -5,7 +5,7 @@ The App Center is the public storefront for ICS ecosystem tools. Every listing y
 ## Find an app
 
 1. Type in the search bar on the [storefront](/). Search matches app names, descriptions, developer names, categories, and tags — multiple words must all match.
-2. Use the filter chips to narrow by category, or by visibility: **Everyone**, **Members only**, or **Admins only** (the admins chip appears for admin accounts).
+2. Use the filter chips to narrow by category, or by visibility: **Everyone**, **Members only**, or **Admins only**. Every approved ecosystem app is listed for everyone to browse — visibility controls who may *connect*, not who may view the listing.
 3. Sort by name or by fewest/most permissions if you want the smallest access footprint first.
 4. Open any card for the full listing: description, developer, collaborators, declared permissions, and links. Nothing connects until you press **Connect** and approve on OnePass.
 

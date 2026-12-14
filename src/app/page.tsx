@@ -311,8 +311,6 @@ export default function HomePage() {
             </button>
           ))}
           {(["all", "member_only", "admin_only"] as Visibility[]).map((visibility) => {
-            if (visibility === "admin_only" && !isAdmin) return null;
-            if (visibility === "member_only" && !signedIn) return null;
             const value = `vis:${visibility}` as Filter;
             const count = store.visibleApps.filter((app) => app.storeVisibility === visibility).length;
             return (

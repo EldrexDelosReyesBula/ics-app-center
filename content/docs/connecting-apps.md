@@ -33,7 +33,7 @@ Your authorizations are visible without leaving the store:
 | Members only | Any signed-in OnePass account (member, developer, or admin). |
 | Admins only / Admin system | ICS admin OnePass accounts only. The Connect button explains this before you start. |
 
-Category visibility works the same way: when an admin assigns an app to a members-only or admins-only category, the listing inherits that restriction here. OnePass enforces its own rules again on every API call.
+Category visibility works the same way: when an admin assigns an app to a members-only or admins-only category, the listing inherits that restriction here. All approved apps stay listed for everyone to browse as part of the ecosystem — the restriction applies to connecting. OnePass enforces its own rules again on every API call.
 
 ## Troubleshooting
 

@@ -50,17 +50,20 @@ export function enrichApps(
   });
 }
 
-/** Apps the current visitor may see in the storefront. */
+/**
+ * Apps shown in the storefront. Listing visibility is NOT access control:
+ * every admin-approved ecosystem app is listable by everyone (its public
+ * catalog data is already public), including admin-only tools — they carry
+ * an "Admins only" badge and their Connect action stays gated at the
+ * button + OnePass consent layers. Only store-hidden listings are excluded.
+ * The session parameter is kept for signature compatibility; it no longer
+ * filters listings.
+ */
 export function visibleApps(
   apps: EnrichedApp[],
-  session: { signedIn: boolean; isAdmin: boolean },
+  _session: { signedIn: boolean; isAdmin: boolean },
 ): EnrichedApp[] {
-  return apps.filter((app) => {
-    if (app.hiddenInStore) return false;
-    if (app.storeVisibility === "admin_only") return session.isAdmin;
-    if (app.storeVisibility === "member_only") return session.signedIn;
-    return true;
-  });
+  return apps.filter((app) => !app.hiddenInStore);
 }
 
 export function featuredApps(apps: EnrichedApp[]): EnrichedApp[] {
