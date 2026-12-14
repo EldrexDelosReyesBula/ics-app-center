@@ -204,7 +204,7 @@ export function ConsentModal({
                 key={`${embedUrl}#${embedAttempt}`}
                 title={`OnePass consent for ${app.name}`}
                 src={embedUrl}
-                sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
+                sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation"
                 className="block h-[min(560px,58dvh)] w-full flex-1 border-0 bg-background max-sm:h-full max-sm:min-h-[280px] sm:flex-none"
               />
             ) : (

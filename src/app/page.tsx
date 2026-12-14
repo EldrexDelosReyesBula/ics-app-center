@@ -17,7 +17,8 @@ import { BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { FeaturedStack } from "@/components/store/featured-stack";
 import { InstallButton } from "@/components/store/install-button";
-import { RatingSummary, Stars } from "@/components/store/reviews";
+import { RatingSummary } from "@/components/store/reviews";
+import { RankCelebration } from "@/components/store/rank-celebration";
 import { ConnectCount } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
@@ -142,31 +143,64 @@ export default function HomePage() {
 
   const isDefaultView = filter === "all" && query.trim() === "";
 
-  // Admin-pinned featured apps win. Until admins pin any, surface verified
-  // listings as featured picks (clearly sub-labeled) so the rail is never
-  // empty on a healthy catalog — and never shows invented apps.
+  // Admin-pinned featured apps win. Until admins pin any, featured picks are
+  // derived MATHEMATICALLY from live signals: Bayesian-smoothed rating
+  // (prior 3.5 stars, weight 5 — small samples can't dominate), plus review
+  // volume and connection reach. Never invented apps.
+  const featuredScore = React.useCallback(
+    (app: EnrichedApp): number => {
+      const stats = reviewStats[app.id];
+      const n = stats?.count ?? 0;
+      const bayes = ((stats?.average ?? 0) * n + 3.5 * 5) / (n + 5);
+      return bayes * 2 + Math.log1p(n) + Math.log1p(connectCounts[app.id] ?? 0) * 0.5;
+    },
+    [reviewStats, connectCounts],
+  );
+
   const derivedFeatured = React.useMemo<EnrichedApp[]>(() => {
     if (!isDefaultView || store.featuredApps.length > 0) return [];
     return store.visibleApps
       .filter((app) => app.developer.is_verified)
-      .sort((a, b) => a.name.localeCompare(b.name))
+      .sort((a, b) => featuredScore(b) - featuredScore(a) || a.name.localeCompare(b.name))
       .slice(0, 6);
-  }, [isDefaultView, store.featuredApps.length, store.visibleApps]);
+  }, [isDefaultView, store.featuredApps.length, store.visibleApps, featuredScore]);
 
-  // Apple-style chart: rank by rating average, then review count, then
-  // connections. Always a full top-5 of the approved catalog in default view.
-  const topApps = React.useMemo(() => {
+  // Apple-style chart ranking (full list; chart shows top 5, celebrations
+  // use the top 10): rating average, then review count, then connections.
+  const rankedApps = React.useMemo(() => {
     if (!isDefaultView) return [];
-    return [...store.visibleApps]
-      .sort(
-        (a, b) =>
-          (reviewStats[b.id]?.average ?? 0) - (reviewStats[a.id]?.average ?? 0) ||
-          (reviewStats[b.id]?.count ?? 0) - (reviewStats[a.id]?.count ?? 0) ||
-          (connectCounts[b.id] ?? 0) - (connectCounts[a.id] ?? 0) ||
-          a.name.localeCompare(b.name),
-      )
-      .slice(0, 5);
+    return [...store.visibleApps].sort(
+      (a, b) =>
+        (reviewStats[b.id]?.average ?? 0) - (reviewStats[a.id]?.average ?? 0) ||
+        (reviewStats[b.id]?.count ?? 0) - (reviewStats[a.id]?.count ?? 0) ||
+        (connectCounts[b.id] ?? 0) - (connectCounts[a.id] ?? 0) ||
+        a.name.localeCompare(b.name),
+    );
   }, [isDefaultView, store.visibleApps, reviewStats, connectCounts]);
+
+  const topApps = rankedApps.slice(0, 5);
+
+  // Developer celebration: if the signed-in developer owns a top-10 app,
+  // congratulate them once per rank (localStorage-dismissed) with a
+  // shareable card they can't miss.
+  const [celebrationRank, setCelebrationRank] = React.useState<number>(() => {
+    try {
+      return Number(window.localStorage.getItem("ac:celebrated-rank") ?? "0") || 0;
+    } catch {
+      return 0;
+    }
+  });
+  const celebratedApp = React.useMemo(() => {
+    if (session.status !== "authenticated" || !session.user?.name) return null;
+    const myName = session.user.name.trim().toLowerCase();
+    const index = rankedApps
+      .slice(0, 10)
+      .findIndex((app) => (app.developer.name ?? "").trim().toLowerCase() === myName);
+    if (index === -1) return null;
+    const rank = index + 1;
+    if (rank === celebrationRank) return null;
+    return { app: rankedApps[index], rank };
+  }, [session.status, session.user, rankedApps, celebrationRank]);
 
   const featuredToShow = store.featuredApps.length > 0 ? store.featuredApps : derivedFeatured;
   const featuredIsPinned = store.featuredApps.length > 0;
@@ -359,6 +393,23 @@ export default function HomePage() {
             ))}
           </ol>
         </section>
+      ) : null}
+
+      {celebratedApp ? (
+        <RankCelebration
+          app={celebratedApp.app}
+          rank={celebratedApp.rank}
+          reviewStats={reviewStats[celebratedApp.app.id]}
+          connectCount={connectCounts[celebratedApp.app.id]}
+          onDismiss={(rank) => {
+            setCelebrationRank(rank);
+            try {
+              window.localStorage.setItem("ac:celebrated-rank", String(rank));
+            } catch {
+              // Private mode — celebration simply reappears next visit.
+            }
+          }}
+        />
       ) : null}
 
       {/* Filters */}

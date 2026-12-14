@@ -123,6 +123,26 @@
   }
 }
 
+/* Confetti for the Top-10 celebration (transform/opacity only). */
+@keyframes confetti-fall {
+  0% {
+    transform: translate3d(0, -6vh, 0) rotate(0deg);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, 62vh, 0) rotate(720deg);
+    opacity: 0;
+  }
+}
+
+.confetti-piece {
+  position: absolute;
+  top: 0;
+  width: 8px;
+  height: 12px;
+  animation: confetti-fall 2.8s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
 /* Bottom-sheet entrance for mobile dialogs (anchored to bottom edge). */
 @keyframes sheet-pop {
   0% {

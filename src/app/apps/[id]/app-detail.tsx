@@ -186,7 +186,9 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
                     </a>
                   </Button>
                 ) : null}
-                {isSafeHttpUrl(app.homepage_url) ? (
+                {/* One open action only: when connected, InstallButton already
+                    shows "Open app"; this fills the not-connected case. */}
+                {!installed && isSafeHttpUrl(app.homepage_url) ? (
                   <Button
                     type="button"
                     variant="outline"
