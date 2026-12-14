@@ -16,8 +16,8 @@ import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
-import { AppLogo } from "@/components/store/app-logo";
-import { CapabilityBadges, OnePassBadge, TrustBadge, VisibilityBadge } from "@/components/store/badges";
+import { BadgedAppLogo } from "@/components/store/app-logo";
+import { CapabilityBadges, TRUST_BADGES, VisibilityBadge, trustBadgeTypeFor } from "@/components/store/badges";
 import { ReviewsSection } from "@/components/store/reviews";
 import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
@@ -145,11 +145,14 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
       <Card className="rim-card sheen overflow-hidden">
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
-            <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-24 sm:size-28" textClassName="text-3xl" />
+            <BadgedAppLogo app={app} className="size-24 sm:size-28" textClassName="text-3xl" />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <TrustBadge app={app} size="lg" className="border-border bg-muted/50 backdrop-blur-none" />
-                <OnePassBadge appId={app.id} variant="inline" className="h-8 rounded-md border shadow-sm" />
+                <Badge variant="secondary" className="gap-1.5">
+                  {/* eslint-disable-next-line @next/next/no-img-element -- optimized local seal PNG */}
+                  <img src={TRUST_BADGES[trustBadgeTypeFor(app)].file} alt="" width={256} height={256} className="size-4 object-contain" loading="lazy" />
+                  {TRUST_BADGES[trustBadgeTypeFor(app)].label}
+                </Badge>
                 <VisibilityBadge app={app} />
                 <CapabilityBadges app={app} />
                 {app.featured ? (
@@ -235,7 +238,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
         </div>
       ) : null}
 
-      <div className="grid gap-6 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
         <div className="space-y-6 lg:col-span-2">
           <Card>
             <CardHeader>
@@ -275,7 +278,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
               <h2 id="similar-heading" className="font-display text-xl font-semibold tracking-tight">
                 Similar apps
               </h2>
-              <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
+              <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {similar.map((entry) => (
                   <AppCard key={entry.id} app={entry} installed={installedIds.has(entry.id)} showCategory={false} connectCount={connectCounts[entry.id]} reviewStats={reviewStats[entry.id]} />
                 ))}
@@ -380,7 +383,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
       </div>
 
       {store.isLoading ? (
-        <div className="grid gap-4 sm:grid-cols-3" aria-hidden="true">
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-hidden="true">
           <Skeleton className="h-40" />
           <Skeleton className="h-40" />
           <Skeleton className="h-40" />

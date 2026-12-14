@@ -37,8 +37,8 @@ const collectedRows: [string, string, string][] = [
   ],
   [
     "Reviews & ratings you submit",
-    "App ID, star rating (1–5), free-text review (optional), timestamps, and a SHA-256 hash of your OnePass subject ID. One review per person per app; you can edit or delete it anytime.",
-    "Stored in Firestore and shown publicly as anonymous reviews (“ICS member”) plus per-app averages. Your hash is never displayed and no name, email, or student number is stored with a review.",
+    "App ID, star rating (1–5), free-text review (optional), timestamps, and a SHA-256 hash of your OnePass subject ID. One review per person per app; you can edit or delete it anytime. Only if you tick “Show my name and photo” is your consented OnePass display name/photo stored with the review.",
+    "Stored in Firestore and shown publicly as anonymous reviews (“ICS member”) plus per-app averages — or under your name/photo only when you opted in. Your hash is never displayed and no email or student number is stored with a review.",
   ],
   [
     "Webhook receipts",

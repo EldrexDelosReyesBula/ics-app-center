@@ -10,7 +10,7 @@ import { useSession } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { useAppReviews } from "@/hooks/use-reviews";
 import { deleteReview, submitReview } from "@/lib/firestore";
-import { cn, formatDate } from "@/lib/utils";
+import { cn, formatDate, initials } from "@/lib/utils";
 import type { EnrichedApp, ReviewStats } from "@/lib/types";
 
 const MAX_BODY = 1000;
@@ -83,6 +83,7 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
   const [showAll, setShowAll] = React.useState(false);
   const [rating, setRating] = React.useState(0);
   const [body, setBody] = React.useState("");
+  const [showProfile, setShowProfile] = React.useState(false);
   const [submitting, setSubmitting] = React.useState(false);
   const prefilledFor = React.useRef<string | null>(null);
 
@@ -103,6 +104,7 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
       prefilledFor.current = mine.id;
       setRating(mine.rating);
       setBody(mine.body);
+      setShowProfile(Boolean(mine.displayName));
     }
   }, [mine]);
 
@@ -115,7 +117,15 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
     }
     setSubmitting(true);
     try {
-      await submitReview(userHash, app.id, { rating, body });
+      await submitReview(userHash, app.id, {
+        rating,
+        body,
+        // Only with consent already granted via OnePass profile scopes AND
+        // the reviewer's own opt-in checkbox on this form.
+        showProfile: showProfile
+          ? { displayName: session.user?.name ?? null, pictureUrl: session.user?.picture ?? null }
+          : null,
+      });
       toast(mine ? "Your review was updated." : "Thanks — your review was saved.");
       prefilledFor.current = `${app.id}:${userHash}`;
     } catch (error) {
@@ -131,6 +141,7 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
       await deleteReview(userHash, app.id);
       setRating(0);
       setBody("");
+      setShowProfile(false);
       prefilledFor.current = null;
       toast("Your review was deleted.", "info");
     } catch {
@@ -189,10 +200,21 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
               {visible.map((review) => (
                 <li key={review.id} className="space-y-1.5">
                   <div className="flex flex-wrap items-center gap-2">
-                    <span className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
-                      <Icon name="users" size={15} />
-                    </span>
-                    <span className="text-sm font-medium">{review.mine ? "You" : "ICS member"}</span>
+                    {review.displayName ? (
+                      review.pictureUrl ? (
+                        // eslint-disable-next-line @next/next/no-img-element -- consented OnePass profile photo (https only, enforced on read)
+                        <img src={review.pictureUrl} alt="" width={32} height={32} loading="lazy" className="size-8 rounded-full object-cover bg-muted" />
+                      ) : (
+                        <span className="flex size-8 items-center justify-center rounded-full bg-primary/10 font-display text-[11px] font-bold text-primary" aria-hidden="true">
+                          {initials(review.displayName)}
+                        </span>
+                      )
+                    ) : (
+                      <span className="flex size-8 items-center justify-center rounded-full bg-muted text-muted-foreground" aria-hidden="true">
+                        <Icon name="users" size={15} />
+                      </span>
+                    )}
+                    <span className="text-sm font-medium">{review.mine ? "You" : (review.displayName ?? "ICS member")}</span>
                     <Stars value={review.rating} size={14} />
                     <time className="text-xs text-muted-foreground" dateTime={review.createdAt}>
                       {formatDate(review.createdAt)}
@@ -245,6 +267,25 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
               <p id="review-body-hint" className="mt-1 text-right text-xs text-muted-foreground tabular-nums">
                 {body.length}/{MAX_BODY}
               </p>
+            </div>
+            <div className="flex items-start gap-2.5">
+              <input
+                id="review-show-profile"
+                type="checkbox"
+                checked={showProfile}
+                onChange={(event) => setShowProfile(event.target.checked)}
+                className="mt-0.5 size-4 shrink-0 rounded accent-[#8c1d27] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1"
+                aria-describedby="review-show-profile-hint"
+              />
+              <div>
+                <label htmlFor="review-show-profile" className="text-sm font-medium">
+                  Show my name and photo on this review
+                </label>
+                <p id="review-show-profile-hint" className="text-xs leading-relaxed text-muted-foreground">
+                  Uses your OnePass profile (name{session.user?.picture ? " + photo" : ""}) that you already consented to
+                  share. Leave off to stay anonymous as “ICS member”. Email and student number are never stored either way.
+                </p>
+              </div>
             </div>
             <div className="flex flex-wrap items-center gap-2">
               <Button type="submit" size="sm" disabled={submitting || rating < 1}>

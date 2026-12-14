@@ -1,8 +1,8 @@
 import Link from "next/link";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
-import { AppLogo } from "./app-logo";
-import { CapabilityBadges, ConnectCount, OnePassBadge, TrustBadge, TrustBadgeSeal } from "./badges";
+import { BadgedAppLogo } from "./app-logo";
+import { CapabilityBadges, ConnectCount } from "./badges";
 import { InstallButton } from "./install-button";
 import { RatingSummary } from "./reviews";
 import { clampText } from "@/lib/utils";
@@ -30,8 +30,8 @@ export function FeaturedStack({
   const heroCount = connectCounts?.[hero.id] ?? 0;
 
   return (
-    <div className="grid gap-6 lg:grid-cols-5">
-      <div className="relative lg:col-span-3">
+    <div className="grid grid-cols-1 gap-6 lg:grid-cols-5">
+      <div className="relative min-w-0 lg:col-span-3">
         {/* Stacked sheets behind the hero surface (CardShell effect). */}
         <div aria-hidden="true" className="absolute inset-0 translate-y-2 rotate-[0.6deg] rounded-xl bg-primary/25" />
         <div aria-hidden="true" className="absolute inset-0 translate-y-1 -rotate-[0.4deg] rounded-xl bg-zinc-800/80" />
@@ -46,7 +46,7 @@ export function FeaturedStack({
           />
           <div className="relative flex flex-col gap-5">
             <div className="flex items-start justify-between gap-4">
-              <AppLogo name={hero.name} logoUrl={hero.logo_url} appId={hero.id} className="size-20 border-zinc-700" textClassName="text-2xl" />
+              <BadgedAppLogo app={hero} className="size-20 border-zinc-700" textClassName="text-2xl" />
               <Badge className="bg-[#d4af37] text-zinc-950 shadow-sm hover:bg-[#d4af37]/90">
                 <Icon name="star" size={14} weight="fill" />
                 Featured
@@ -69,8 +69,6 @@ export function FeaturedStack({
             <CapabilityBadges app={hero} />
             <div className="flex flex-wrap items-center gap-3">
               <InstallButton app={hero} installed={installedIds.has(hero.id)} />
-              <TrustBadge app={hero} size="md" />
-              <OnePassBadge appId={hero.id} variant="inline" className="h-7 rounded-md bg-white/95 shadow-sm" />
               <RatingSummary stats={reviewStats?.[hero.id]} />
               {heroCount > 0 ? (
                 <span className="inline-flex items-center gap-1.5 text-[13px] font-medium text-zinc-300">
@@ -84,17 +82,16 @@ export function FeaturedStack({
       </div>
 
       {rest.length > 0 ? (
-        <ul className="flex flex-col gap-3 lg:col-span-2" aria-label="More featured apps">
+        <ul className="flex min-w-0 flex-col gap-3 lg:col-span-2" aria-label="More featured apps">
           {rest.slice(0, 4).map((app) => (
             <li key={app.id}>
-              <article className="rim-card sheen flex items-center gap-4 overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md">
-                <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-12" />
+              <article className="rim-card sheen flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4">
+                <BadgedAppLogo app={app} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <h4 className="flex items-center gap-1.5 truncate font-display text-[15px] font-semibold">
                     <Link href={`/apps/${encodeURIComponent(app.id)}`} className="truncate underline-offset-4 hover:text-primary hover:underline">
                       {app.name}
                     </Link>
-                    <TrustBadgeSeal app={app} className="size-[18px]" />
                   </h4>
                   <p className="truncate text-[13px] text-muted-foreground">
                     {app.developer.name ?? "ICS developer"}

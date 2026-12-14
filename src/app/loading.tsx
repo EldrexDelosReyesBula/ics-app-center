@@ -10,7 +10,7 @@ export default function Loading() {
         <Skeleton className="h-5 w-1/2 max-w-lg" />
         <Skeleton className="h-14 w-full max-w-2xl rounded-xl" />
       </div>
-      <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
         {Array.from({ length: 6 }).map((_, index) => (
           <Skeleton key={index} className="h-52" />
         ))}

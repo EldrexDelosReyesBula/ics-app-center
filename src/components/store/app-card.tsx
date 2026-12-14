@@ -2,9 +2,9 @@ import Link from "next/link";
 import { Card } from "@/components/ui/card";
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
-import { AppLogo } from "./app-logo";
+import { BadgedAppLogo } from "./app-logo";
 import { InstallButton } from "./install-button";
-import { CapabilityBadges, ConnectCount, TrustBadgeSeal } from "./badges";
+import { CapabilityBadges, ConnectCount } from "./badges";
 import { RatingSummary } from "./reviews";
 import { visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
@@ -34,7 +34,9 @@ export function AppCard({
     <Card className="rim-card sheen group relative flex h-full flex-col overflow-hidden transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
       <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
         <div className="flex items-start gap-3">
-          <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-14 transition-transform duration-300 ease-spring group-hover:scale-105" textClassName="text-lg" />
+          <span className="transition-transform duration-300 ease-spring group-hover:scale-105">
+            <BadgedAppLogo app={app} className="size-14" textClassName="text-lg" />
+          </span>
           <div className="min-w-0 flex-1">
             <h3 className="flex items-center gap-1.5 font-display text-[17px] font-semibold leading-tight tracking-tight">
               <Link
@@ -44,7 +46,6 @@ export function AppCard({
               >
                 {app.name}
               </Link>
-              <TrustBadgeSeal app={app} />
             </h3>
             <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
               {app.developer.name ?? "ICS developer"}

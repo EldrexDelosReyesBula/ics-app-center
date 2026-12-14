@@ -22,7 +22,7 @@ export default function DocsIndexPage() {
         consent, and app data always live in OnePass — this storefront only presents and connects.
       </DocLead>
 
-      <div className="grid gap-3 sm:grid-cols-2">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {DOC_NAV.filter((item) => item.href !== "/docs").map((item) => (
           <Link key={item.href} href={item.href} className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
             <Card className="h-full p-5 transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">

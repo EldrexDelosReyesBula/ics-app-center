@@ -1,6 +1,5 @@
 import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
-import { onepassBaseUrl } from "@/lib/env";
 import { acceptsOperators, hasCardShell, isAdminSystemApp, visibilityLabel } from "@/lib/store";
 import type { EnrichedApp, PublicApp, TrustBadgeType } from "@/lib/types";
 import { cn } from "@/lib/utils";
@@ -51,58 +50,6 @@ export function trustBadgeTypeFor(app: PublicApp): TrustBadgeType {
   return "pending";
 }
 
-/** Seal-only trust badge (cards). Decorative image, labeled for AT. */
-export function TrustBadgeSeal({
-  app,
-  className,
-}: {
-  app: PublicApp;
-  className?: string;
-}) {
-  const meta = TRUST_BADGES[trustBadgeTypeFor(app)];
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- optimized local seal PNG
-    <img
-      src={meta.file}
-      alt=""
-      width={256}
-      height={256}
-      loading="lazy"
-      title={meta.title}
-      className={cn("size-5 shrink-0 object-contain", className)}
-    />
-  );
-}
-
-/** Seal + label trust badge (featured hero, app detail). */
-export function TrustBadge({
-  app,
-  size = "md",
-  className,
-}: {
-  app: PublicApp;
-  size?: "sm" | "md" | "lg";
-  className?: string;
-}) {
-  const meta = TRUST_BADGES[trustBadgeTypeFor(app)];
-  const sealClass = size === "lg" ? "size-10" : size === "sm" ? "size-5" : "size-7";
-  return (
-    <span
-      className={cn(
-        "inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 py-1 pl-1.5 pr-3 text-[13px] font-semibold shadow-sm backdrop-blur-md",
-        className,
-      )}
-      role="img"
-      aria-label={meta.title}
-      title={meta.title}
-    >
-      {/* eslint-disable-next-line @next/next/no-img-element -- optimized local seal PNG */}
-      <img src={meta.file} alt="" width={256} height={256} className={cn(sealClass, "object-contain")} loading="lazy" />
-      <span aria-hidden="true">{meta.label}</span>
-    </span>
-  );
-}
-
 /**
  * Aggregated connect count (hashed install records only — never personal
  * data). Renders nothing while the count is zero so brand-new listings
@@ -121,36 +68,6 @@ export function ConnectCount({
       <Icon name="users" size={15} aria-hidden />
       {count === 1 ? "1 connected" : `${count.toLocaleString()} connected`}
     </span>
-  );
-}
-
-/**
- * Live OnePass trust pill from the badge endpoint
- * (GET /badges/{client_id}.svg?variant=inline|card) — the classic
- * “OnePass | Verified by ICS” pill developers embed on their own sites.
- * Shown alongside the Neocities seal: seal = tier at a glance, pill =
- * the canonical embeddable proof. Dimensions: inline 170×20, card 280×48.
- */
-export function OnePassBadge({
-  appId,
-  variant = "inline",
-  className,
-}: {
-  appId: string;
-  variant?: "inline" | "card";
-  className?: string;
-}) {
-  const dims = variant === "card" ? { width: 280, height: 48 } : { width: 170, height: 20 };
-  return (
-    // eslint-disable-next-line @next/next/no-img-element -- live SVG badge endpoint
-    <img
-      src={`${onepassBaseUrl}/badges/${encodeURIComponent(appId)}.svg?variant=${variant}`}
-      alt="OnePass trust badge"
-      width={dims.width}
-      height={dims.height}
-      loading="lazy"
-      className={cn("h-6 w-auto max-w-full", variant === "card" && "h-10", className)}
-    />
   );
 }
 

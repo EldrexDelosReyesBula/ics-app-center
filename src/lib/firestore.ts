@@ -253,6 +253,9 @@ function reviewDocId(reviewerHash: string, appId: string): string {
 
 function toReviewRecord(snapId: string, data: Record<string, unknown>, currentUserHash?: string | null): ReviewRecord {
   const reviewerHash = typeof data.reviewerHash === "string" ? data.reviewerHash : "";
+  const displayName = typeof data.displayName === "string" && data.displayName.trim() !== "" ? data.displayName.trim().slice(0, 80) : null;
+  const pictureUrl =
+    typeof data.pictureUrl === "string" && /^https:\/\//i.test(data.pictureUrl) ? data.pictureUrl.slice(0, 500) : null;
   return {
     id: snapId,
     appId: typeof data.appId === "string" ? data.appId : snapId.split("_").slice(1).join("_"),
@@ -260,6 +263,8 @@ function toReviewRecord(snapId: string, data: Record<string, unknown>, currentUs
     body: typeof data.body === "string" ? data.body : "",
     createdAt: timestampToIso(data.createdAt ?? data.updatedAt),
     updatedAt: timestampToIso(data.updatedAt ?? data.createdAt),
+    displayName,
+    pictureUrl,
     ...(currentUserHash ? { mine: reviewerHash === currentUserHash } : {}),
   };
 }
@@ -332,27 +337,36 @@ export function subscribeReviewsForApp(
 
 /**
  * Create or update the caller's review for an app (one per user per app).
- * Stores only the hash — never a name, email, or student number.
+ * Stores the hash always; name/photo ONLY when the reviewer explicitly
+ * opted in (`showProfile` from their consented OnePass profile claims).
+ * Email and student number are never stored.
  */
 export async function submitReview(
   reviewerHash: string,
   appId: string,
-  input: { rating: number; body: string },
+  input: { rating: number; body: string; showProfile?: { displayName: string | null; pictureUrl: string | null } | null },
 ): Promise<void> {
   const db = await getDb();
   if (!db || !reviewerHash) throw new Error("You need to sign in with OnePass to leave a review.");
   const rating = Math.min(5, Math.max(1, Math.round(input.rating)));
   const body = input.body.trim().slice(0, 1000);
+  const displayName = input.showProfile?.displayName?.trim().slice(0, 80) || null;
+  const pictureUrl =
+    input.showProfile?.pictureUrl && /^https:\/\//i.test(input.showProfile.pictureUrl)
+      ? input.showProfile.pictureUrl.slice(0, 500)
+      : null;
   const ref = doc(db, COLLECTION_NAMES.reviews, reviewDocId(reviewerHash, appId));
   const existing = await getDoc(ref);
   if (existing.exists()) {
-    await setDoc(ref, { rating, body, updatedAt: serverTimestamp() }, { merge: true });
+    await setDoc(ref, { rating, body, displayName, pictureUrl, updatedAt: serverTimestamp() }, { merge: true });
   } else {
     await setDoc(ref, {
       appId,
       rating,
       body,
       reviewerHash,
+      displayName,
+      pictureUrl,
       createdAt: serverTimestamp(),
       updatedAt: serverTimestamp(),
     });

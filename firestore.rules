@@ -47,6 +47,9 @@ service cloud.firestore {
         && data.appId is string && data.appId.size() > 0 && data.appId.size() <= 128
         && data.rating is int && data.rating >= 1 && data.rating <= 5
         && data.body is string && data.body.size() <= 1000
+        // Optional opt-in identity: null (anonymous) or bounded values.
+        && (data.displayName == null || (data.displayName is string && data.displayName.size() <= 80))
+        && (data.pictureUrl == null || (data.pictureUrl is string && data.pictureUrl.size() <= 500 && data.pictureUrl.matches('^https://.*')))
         && id == data.reviewerHash + '_' + data.appId;
     }
 
@@ -93,12 +96,12 @@ service cloud.firestore {
       // strips them before display (only aggregates + "ICS member" shown).
       allow get, list: if true;
 
-      allow create: if request.resource.data.keys().hasOnly(['appId', 'rating', 'body', 'reviewerHash', 'createdAt', 'updatedAt'])
+      allow create: if request.resource.data.keys().hasOnly(['appId', 'rating', 'body', 'reviewerHash', 'displayName', 'pictureUrl', 'createdAt', 'updatedAt'])
         && validReviewId(reviewId, request.resource.data)
         && request.resource.data.createdAt == request.time
         && request.resource.data.updatedAt == request.time;
 
-      allow update: if request.resource.data.keys().hasOnly(['appId', 'rating', 'body', 'reviewerHash', 'createdAt', 'updatedAt'])
+      allow update: if request.resource.data.keys().hasOnly(['appId', 'rating', 'body', 'reviewerHash', 'displayName', 'pictureUrl', 'createdAt', 'updatedAt'])
         && validReviewId(reviewId, request.resource.data)
         && request.resource.data.reviewerHash == resource.data.reviewerHash
         && request.resource.data.appId == resource.data.appId

@@ -54,7 +54,15 @@ export default function CallbackPage() {
           setErrorMessage(error.message);
         } else {
           setErrorCode("exchange_failed");
-          setErrorMessage(error instanceof Error ? error.message : "Token exchange failed.");
+          const raw = error instanceof Error ? error.message : "";
+          // A TypeError ("Failed to fetch") means the request never reached
+          // OnePass (cold start, network, or blockers) — say so plainly and
+          // note the one-time code is spent, so a fresh sign-in is needed.
+          setErrorMessage(
+            /failed to fetch|networkerror|load failed/i.test(raw)
+              ? "Could not reach OnePass to finish sign-in (it may have been waking up, or the connection dropped). Authorization codes are single-use, so please try signing in again."
+              : raw || "Token exchange failed.",
+          );
         }
       });
   }, [router]);

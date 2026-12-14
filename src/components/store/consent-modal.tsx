@@ -20,7 +20,7 @@ import {
   startAppConnect,
 } from "@/lib/onepass-client";
 import { onepassBaseUrl } from "@/lib/env";
-import { AppLogo } from "./app-logo";
+import { BadgedAppLogo } from "./app-logo";
 import type { EnrichedApp } from "@/lib/types";
 
 /**
@@ -144,7 +144,7 @@ export function ConsentModal({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={sheetClasses} aria-describedby="consent-modal-desc">
         <div className="flex items-center gap-3 border-b p-5 pb-4 max-sm:pt-6">
-          <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-11" />
+          <BadgedAppLogo app={app} className="size-11" />
           <div className="min-w-0">
             <DialogTitle className="truncate text-base">Connect {app.name}</DialogTitle>
             <DialogDescription id="consent-modal-desc" className="truncate text-[13px]">

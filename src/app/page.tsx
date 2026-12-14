@@ -13,10 +13,10 @@ import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
-import { AppLogo } from "@/components/store/app-logo";
+import { BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { FeaturedStack } from "@/components/store/featured-stack";
-import { ConnectCount, TrustBadgeSeal } from "@/components/store/badges";
+import { ConnectCount } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
@@ -81,11 +81,10 @@ function RailCard({ app, meta, connectCount }: { app: EnrichedApp; meta: string;
       href={`/apps/${encodeURIComponent(app.id)}`}
       className="rim-card flex w-64 shrink-0 snap-start items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
-      <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-11" />
+      <BadgedAppLogo app={app} className="size-11" />
       <span className="min-w-0">
         <span className="flex items-center gap-1 font-display text-[15px] font-semibold leading-tight">
           <span className="truncate">{app.name}</span>
-          <TrustBadgeSeal app={app} className="size-[18px]" />
         </span>
         <span className="block truncate text-xs text-muted-foreground">{meta}</span>
         <ConnectCount count={connectCount} className="mt-0.5 text-xs" />
@@ -374,7 +373,7 @@ export default function HomePage() {
         </div>
 
         {store.isLoading ? (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading apps">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3" aria-label="Loading apps">
             {Array.from({ length: 6 }).map((_, index) => (
               <div key={index} className="space-y-4 rounded-xl border bg-card p-5" aria-hidden="true">
                 <div className="flex items-start gap-3">
@@ -443,7 +442,7 @@ export default function HomePage() {
             ) : null}
           </EmptyState>
         ) : (
-          <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
             {filtered.map((app, index) => (
               <div
                 key={app.id}
@@ -475,7 +474,7 @@ export default function HomePage() {
             OnePass itself — everything below takes minutes to start.
           </p>
         </div>
-        <div className="grid gap-4 md:grid-cols-3">
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
           <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="hammer" size={22} />

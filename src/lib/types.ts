@@ -116,6 +116,13 @@ export interface ReviewRecord {
   updatedAt: string; // ISO
   /** True when the record belongs to the current signed-in user. */
   mine?: boolean;
+  /**
+   * Opt-in public identity (only when the reviewer ticked “show my name
+   * and photo”, from their consented OnePass profile claims). Null/absent
+   * means the review stays anonymous (“ICS member”).
+   */
+  displayName?: string | null;
+  pictureUrl?: string | null;
 }
 
 /** Aggregated rating stats for one app (public). */

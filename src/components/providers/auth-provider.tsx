@@ -9,7 +9,7 @@ import {
   type OnePassUser,
 } from "@/lib/onepass-client";
 import { adminUserHashes, isSignInConfigured } from "@/lib/env";
-import { sha256Hex } from "@/lib/utils";
+import { isSafeHttpsUrl, sha256Hex } from "@/lib/utils";
 
 /**
  * App Center session state, backed by the OnePass members SDK.
@@ -25,6 +25,8 @@ export interface SessionUser {
   sub: string;
   name: string | null;
   email: string | null;
+  /** Profile photo URL from consented profile claims, when OnePass sends one. */
+  picture: string | null;
   role: string | null;
   /** SHA-256 of sub — the only identifier written to Firestore. */
   userHash: string;
@@ -50,10 +52,14 @@ const AuthContext = React.createContext<AuthContextValue | null>(null);
 export async function toSessionUser(user: OnePassUser): Promise<SessionUser> {
   const userHash = await sha256Hex(user.sub);
   const role = typeof user.role === "string" ? user.role : null;
+  const pictureClaim =
+    (user.profile && typeof user.profile.photo_url === "string" ? user.profile.photo_url : null) ??
+    (typeof user.picture === "string" ? user.picture : null);
   return {
     sub: user.sub,
     name: typeof user.name === "string" && user.name ? user.name : null,
     email: typeof user.email === "string" && user.email ? user.email : null,
+    picture: pictureClaim && isSafeHttpsUrl(pictureClaim) ? pictureClaim : null,
     role,
     userHash,
     isAdmin: role === "admin" || adminUserHashes.has(userHash),

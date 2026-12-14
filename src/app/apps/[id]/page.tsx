@@ -45,7 +45,7 @@ export default async function AppDetailPage({ params }: { params: { id: string }
       fallback={
         <div className="container space-y-6 py-10" aria-label="Loading app">
           <Skeleton className="h-56" />
-          <div className="grid gap-6 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-6 lg:grid-cols-3">
             <Skeleton className="h-72 lg:col-span-2" />
             <Skeleton className="h-72" />
           </div>
