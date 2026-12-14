@@ -17,7 +17,7 @@ import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { BadgedAppLogo } from "@/components/store/app-logo";
-import { CapabilityBadges, TRUST_BADGES, VisibilityBadge, trustBadgeTypeFor } from "@/components/store/badges";
+import { CapabilityBadges, TrustBadgeChipButton, VisibilityBadge } from "@/components/store/badges";
 import { ReviewsSection } from "@/components/store/reviews";
 import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
@@ -69,6 +69,12 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
 
   const isAdmin = session.user?.isAdmin === true;
   const installed = installedIds.has(app.id);
+  const [permissionsOpen, setPermissionsOpen] = React.useState(true);
+
+  // Start collapsed on small screens so the listing leads; desktop stays open.
+  React.useEffect(() => {
+    if (window.matchMedia("(max-width: 639px)").matches) setPermissionsOpen(false);
+  }, []);
   const connectCount = connectCounts[app.id] ?? 0;
   const connectedToastShown = React.useRef(false);
 
@@ -148,11 +154,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             <BadgedAppLogo app={app} className="size-24 sm:size-28" textClassName="text-3xl" />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <Badge variant="secondary" className="gap-1.5">
-                  {/* eslint-disable-next-line @next/next/no-img-element -- optimized local seal PNG */}
-                  <img src={TRUST_BADGES[trustBadgeTypeFor(app)].file} alt="" width={256} height={256} className="size-4 object-contain" loading="lazy" />
-                  {TRUST_BADGES[trustBadgeTypeFor(app)].label}
-                </Badge>
+                <TrustBadgeChipButton app={app} />
                 <VisibilityBadge app={app} />
                 <CapabilityBadges app={app} />
                 {app.featured ? (
@@ -255,20 +257,38 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
 
           <Card>
             <CardHeader>
-              <CardTitle>Permissions it will receive</CardTitle>
-              <CardDescription>
-                Declared in OnePass. You review this exact list on the OnePass consent screen before anything is
-                connected. {sensitiveCount > 0 ? `${app.scopes.length} scope${app.scopes.length === 1 ? "" : "s"} declared.` : ""}
-              </CardDescription>
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <CardTitle>Permissions it will receive</CardTitle>
+                  <CardDescription>
+                    Declared in OnePass. You review this exact list on the OnePass consent screen before anything is
+                    connected. {sensitiveCount > 0 ? `${app.scopes.length} scope${app.scopes.length === 1 ? "" : "s"} declared.` : ""}
+                  </CardDescription>
+                </div>
+                <Button
+                  type="button"
+                  variant="outline"
+                  size="sm"
+                  className="shrink-0"
+                  aria-expanded={permissionsOpen}
+                  aria-controls="app-permissions"
+                  onClick={() => setPermissionsOpen((value) => !value)}
+                >
+                  {permissionsOpen ? "Hide" : "Show"}
+                  <Icon name="chevronDown" size={15} className={cn("transition-transform duration-300 ease-spring", permissionsOpen && "rotate-180")} />
+                </Button>
+              </div>
             </CardHeader>
-            <CardContent>
-              <ScopeList scopes={app.scopes} />
-              <Separator className="my-4" />
-              <p className="text-[13px] leading-relaxed text-muted-foreground">
-                Revoking any of these later takes one click in OnePass → Connected apps. The App Center keeps no copy
-                of third-party tokens.
-              </p>
-            </CardContent>
+            {permissionsOpen ? (
+              <CardContent id="app-permissions" className="animate-fade-in-up">
+                <ScopeList scopes={app.scopes} />
+                <Separator className="my-4" />
+                <p className="text-[13px] leading-relaxed text-muted-foreground">
+                  Revoking any of these later takes one click in OnePass → Connected apps. The App Center keeps no copy
+                  of third-party tokens.
+                </p>
+              </CardContent>
+            ) : null}
           </Card>
 
           <ReviewsSection app={app} />
@@ -288,7 +308,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
         </div>
 
         <div className="space-y-6">
-          <Card>
+          <Card className="aside-card">
             <CardHeader>
               <CardTitle>Developer &amp; team</CardTitle>
             </CardHeader>
@@ -331,7 +351,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="aside-card">
             <CardHeader>
               <CardTitle>Links</CardTitle>
             </CardHeader>
@@ -342,7 +362,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             </CardContent>
           </Card>
 
-          <Card>
+          <Card className="aside-card">
             <CardHeader>
               <CardTitle>Listing details</CardTitle>
             </CardHeader>

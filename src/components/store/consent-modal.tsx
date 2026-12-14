@@ -138,16 +138,16 @@ export function ConsentModal({
   }
 
   const sheetClasses =
-    "max-h-[94dvh] overflow-y-auto p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:animate-sheet-pop sm:max-w-lg sm:rounded-xl";
+    "flex max-h-[94dvh] flex-col overflow-hidden p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:h-[94dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:animate-sheet-pop sm:max-w-xl sm:rounded-xl";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={sheetClasses} aria-describedby="consent-modal-desc">
-        <div className="flex items-center gap-3 border-b p-5 pb-4 max-sm:pt-6">
+        <div className="flex shrink-0 items-center gap-3 border-b p-5 pb-4 max-sm:pt-6">
           <BadgedAppLogo app={app} className="size-11" />
           <div className="min-w-0">
             <DialogTitle className="truncate text-base">Connect {app.name}</DialogTitle>
-            <DialogDescription id="consent-modal-desc" className="truncate text-[13px]">
+            <DialogDescription id="consent-modal-desc" className="text-[13px] leading-snug">
               Review and approve access on OnePass — you stay in the App Center.
             </DialogDescription>
           </div>
@@ -172,17 +172,17 @@ export function ConsentModal({
             <p className="text-sm text-muted-foreground">{errorMessage ?? "Something went wrong. Use the full-page consent below."}</p>
           </div>
         ) : (
-          <div className="relative bg-muted/30">
+          <div className="relative flex min-h-0 flex-1 flex-col bg-muted/30">
             {embedUrl ? (
               <iframe
                 key={embedUrl}
                 title={`OnePass consent for ${app.name}`}
                 src={embedUrl}
                 sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
-                className="block h-[min(560px,58dvh)] w-full border-0 bg-background"
+                className="block h-[min(560px,58dvh)] w-full flex-1 border-0 bg-background max-sm:h-full max-sm:min-h-[280px] sm:flex-none"
               />
             ) : (
-              <div className="flex h-[300px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground" aria-live="polite">
+              <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground" aria-live="polite">
                 <Icon name="refresh" size={24} className="animate-spin text-primary" />
                 Opening OnePass consent…
               </div>
@@ -196,7 +196,7 @@ export function ConsentModal({
           </div>
         )}
 
-        <div className="flex flex-wrap items-center gap-2 border-t p-4">
+        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             {app.scopes.length} permission{app.scopes.length === 1 ? "" : "s"} · decided on OnePass · token revoked after connecting
           </p>
