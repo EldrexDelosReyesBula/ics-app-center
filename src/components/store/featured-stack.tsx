@@ -85,7 +85,7 @@ export function FeaturedStack({
         <ul className="flex min-w-0 flex-col gap-3 lg:col-span-2" aria-label="More featured apps">
           {rest.slice(0, 4).map((app) => (
             <li key={app.id}>
-              <article className="rim-card sheen flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4">
+              <article className="rim-card sheen flex min-w-0 items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm lift hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4">
                 <BadgedAppLogo app={app} className="size-12" />
                 <div className="min-w-0 flex-1">
                   <h4 className="flex items-center gap-1.5 truncate font-display text-[15px] font-semibold">

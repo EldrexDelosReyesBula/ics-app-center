@@ -31,7 +31,7 @@ export function AppCard({
 }) {
   const href = `/apps/${encodeURIComponent(app.id)}`;
   return (
-    <Card className="rim-card sheen group relative flex h-full flex-col overflow-hidden transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
+    <Card className="rim-card sheen group relative flex h-full flex-col overflow-hidden lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
       <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
         <div className="flex items-start gap-3">
           <span className="transition-transform duration-300 ease-spring group-hover:scale-105">

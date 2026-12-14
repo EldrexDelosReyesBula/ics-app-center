@@ -138,7 +138,7 @@ export function ConsentModal({
   }
 
   const sheetClasses =
-    "max-h-[94dvh] overflow-y-auto p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:[animation:sheet-pop_.35s_cubic-bezier(0.34,1.56,0.64,1)_both] sm:max-w-lg sm:rounded-xl";
+    "max-h-[94dvh] overflow-y-auto p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:animate-sheet-pop sm:max-w-lg sm:rounded-xl";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>

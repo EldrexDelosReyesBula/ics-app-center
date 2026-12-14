@@ -25,7 +25,7 @@ export default function DocsIndexPage() {
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         {DOC_NAV.filter((item) => item.href !== "/docs").map((item) => (
           <Link key={item.href} href={item.href} className="group focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring rounded-xl">
-            <Card className="h-full p-5 transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
+            <Card className="h-full p-5 lift group-hover:-translate-y-0.5 group-hover:border-primary/40 group-hover:shadow-md">
               <span className="flex size-10 items-center justify-center rounded-xl bg-primary/10 text-primary">
                 <Icon name={item.icon} size={20} />
               </span>

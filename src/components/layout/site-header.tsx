@@ -57,7 +57,7 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
         onClick={() => setOpen((value) => !value)}
         aria-haspopup="menu"
         aria-expanded={open}
-        className="flex items-center gap-2 rounded-xl border bg-background py-1.5 pl-1.5 pr-2.5 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+        className="flex items-center gap-2 rounded-xl border bg-background py-1.5 pl-1.5 pr-2.5 shadow-sm transition-all duration-300 ease-spring hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
       >
         <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-bold text-primary-foreground" aria-hidden="true">
           {initials(user.name ?? user.email ?? "User")}
@@ -70,7 +70,7 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
         <div
           role="menu"
           aria-label="Account"
-          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg [animation:spring-pop_.3s_cubic-bezier(0.34,1.56,0.64,1)]"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg animate-spring-pop"
         >
           <div className="border-b px-3 py-2.5">
             <p className="truncate text-sm font-semibold">{user.name ?? "OnePass member"}</p>

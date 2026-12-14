@@ -69,7 +69,7 @@ export function ToastProvider({ children }: { children: React.ReactNode }) {
             key={item.id}
             role="status"
             className={cn(
-              "pointer-events-auto flex items-start gap-3 rounded-xl border bg-popover px-4 py-3 text-sm shadow-lg [animation:spring-pop_.35s_cubic-bezier(0.34,1.56,0.64,1)]",
+              "pointer-events-auto flex items-start gap-3 rounded-xl border bg-popover px-4 py-3 text-sm shadow-lg animate-spring-pop",
               item.variant === "error" ? "border-destructive/40" : "border-border",
             )}
           >
