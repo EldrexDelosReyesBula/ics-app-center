@@ -48,6 +48,8 @@ export interface PublicApp {
   badge_asset_url?: string | null;
   /** Present only when OnePass includes them; treated as optional signals. */
   is_admin_system?: boolean;
+  /** True only after an ICS admin approved this app in OnePass governance. */
+  admin_approved?: boolean;
   tool_manifest?: Record<string, unknown> | null;
   cardshells?: unknown[];
   created_at?: string | null;

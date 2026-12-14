@@ -79,7 +79,7 @@ function RailCard({ app, meta, connectCount }: { app: EnrichedApp; meta: string;
   return (
     <Link
       href={`/apps/${encodeURIComponent(app.id)}`}
-      className="rim-card flex w-64 shrink-0 snap-start items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm lift hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="flex w-64 shrink-0 snap-start items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm lift hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <BadgedAppLogo app={app} className="size-11" />
       <span className="min-w-0">
@@ -475,7 +475,7 @@ export default function HomePage() {
           </p>
         </div>
         <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="hammer" size={22} />
             </span>
@@ -500,7 +500,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="idCard" size={22} />
             </span>
@@ -525,7 +525,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="plugs" size={22} />
             </span>

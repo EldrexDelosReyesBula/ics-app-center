@@ -66,6 +66,7 @@ function normalizeApp(raw: Record<string, unknown>, source: "public" | "director
       .map((entry) => ({ name: entry.name as string, role: str(entry.role) ?? "member" })),
     status: str(raw.status),
     is_admin_system: raw.is_admin_system === true,
+    admin_approved: raw.admin_approved === true,
     tool_manifest: (raw.tool_manifest as Record<string, unknown> | null) ?? null,
     cardshells: Array.isArray(raw.cardshells) ? (raw.cardshells as unknown[]) : undefined,
     created_at: str(raw.created_at),
@@ -82,16 +83,31 @@ const TRUST_BADGE_TYPES: TrustBadgeType[] = ["official", "verified", "pending", 
 
 /**
  * Fallback trust tier derived from public fields when the verification
- * endpoint is unreachable. Mirrors OnePass's own precedence:
- * suspended > revoked/withdrawn > official (admin system) > active > pending.
+ * endpoint is unreachable. Deliberately conservative (fail-closed): only
+ * an explicit admin-system flag earns "official" and only an explicit
+ * admin approval earns "verified" — an merely-active/published app whose
+ * approval cannot be confirmed is treated as pending and gated out below.
  */
 function deriveTrustBadgeType(app: PublicApp): TrustBadgeType {
   const status = (app.status ?? "").toLowerCase();
   if (status === "suspended") return "suspended";
   if (status === "revoked" || status === "withdrawn") return "revoked";
   if (app.is_admin_system === true) return "official";
-  if (status === "active" || status === "") return "verified";
+  if (app.admin_approved === true) return "verified";
   return "pending";
+}
+
+/**
+ * App Center listing gate: developers must be admin-approved in OnePass
+ * governance (trust tier official/verified) before an app may appear
+ * here at all — pending, suspended, and revoked listings never reach the
+ * storefront or app detail pages, even if OnePass lists them as published.
+ */
+function approvedOnly(apps: PublicApp[]): PublicApp[] {
+  return apps.filter(
+    (app) =>
+      app.trust_badge_type === "official" || app.trust_badge_type === "verified",
+  );
 }
 
 /**
@@ -130,7 +146,7 @@ export async function fetchPublicApps(): Promise<{ apps: PublicApp[]; source: "o
     const apps = (pubBody.data as unknown[])
       .map((entry) => normalizeApp(asRecord(entry), "public"))
       .filter((app) => app.id !== "");
-    return { apps: await enrichTrustBadges(apps), source: "onepass-public" };
+    return { apps: approvedOnly(await enrichTrustBadges(apps)), source: "onepass-public" };
   }
 
   const dir = await fetchJson("/api/v1/directory/apps?limit=100").catch(() => null);
@@ -139,7 +155,7 @@ export async function fetchPublicApps(): Promise<{ apps: PublicApp[]; source: "o
     const apps = (dirBody.applications as unknown[])
       .map((entry) => normalizeApp(asRecord(entry), "directory"))
       .filter((app) => app.id !== "");
-    return { apps: await enrichTrustBadges(apps), source: "onepass-directory" };
+    return { apps: approvedOnly(await enrichTrustBadges(apps)), source: "onepass-directory" };
   }
 
   throw new Error(

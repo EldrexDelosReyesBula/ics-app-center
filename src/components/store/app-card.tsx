@@ -13,8 +13,8 @@ import type { EnrichedApp, ReviewStats } from "@/lib/types";
 /**
  * Storefront app card (Google Play density, Lyra geometry).
  * The whole surface links to the detail page; the connect action stays a
- * separate, keyboard-reachable button beside it. Rim light + reflection
- * sweep on hover (see .rim-card / .sheen in globals.css).
+ * separate, keyboard-reachable button beside it. Flat surface with spring
+ * hover motion only (.lift) — no sheen/reflection effects.
  */
 export function AppCard({
   app,
@@ -31,7 +31,7 @@ export function AppCard({
 }) {
   const href = `/apps/${encodeURIComponent(app.id)}`;
   return (
-    <Card className="rim-card sheen group relative flex h-full flex-col overflow-hidden lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
+    <Card className="group relative flex h-full flex-col overflow-hidden lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
       <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
         <div className="flex items-start gap-3">
           <span className="transition-transform duration-300 ease-spring group-hover:scale-105">

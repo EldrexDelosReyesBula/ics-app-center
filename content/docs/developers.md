@@ -6,7 +6,7 @@ You publish in OnePass, not here. The App Center reads your public listing from 
 
 1. Register or update your app in the [OnePass Developer Console](https://onepass-gdbe.onrender.com/developer): name, description, HTTPS logo URL, homepage, privacy policy, and terms URLs.
 2. Complete scope review/approval in OnePass if your scopes require admin approval. Declare only what you use — the listing shows every scope to users before they connect.
-3. Publish the app (publish toggle / admin approval in OnePass). Active, published or admin-approved apps enter the public catalog automatically.
+3. Get the app **admin-approved in OnePass** (publish toggle + administrator approval in App Governance / Version History). Only approved apps — official admin systems and verified apps — are shown in the App Center; pending, suspended, or revoked listings stay hidden until approval.
 4. Verify your listing on the storefront home page — it should appear within the catalog cache window (about two minutes).
 
 ## Make Connect work: register the callback

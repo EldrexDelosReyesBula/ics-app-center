@@ -152,7 +152,7 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
   const visible = showAll ? reviews : reviews.slice(0, 5);
 
   return (
-    <Card className="rim-card">
+    <Card>
       <CardHeader>
         <CardTitle>Ratings &amp; reviews</CardTitle>
         <CardDescription>

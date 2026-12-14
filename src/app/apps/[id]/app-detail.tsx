@@ -148,7 +148,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
       ) : null}
 
       {/* Header */}
-      <Card className="rim-card sheen overflow-hidden">
+      <Card className="overflow-hidden">
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
             <BadgedAppLogo app={app} className="size-24 sm:size-28" textClassName="text-3xl" />
