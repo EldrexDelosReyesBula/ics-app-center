@@ -1,0 +1,106 @@
+import type {
+  AppOverride,
+  EnrichedApp,
+  FeaturedEntry,
+  PublicApp,
+  StoreCategory,
+  Visibility,
+} from "./types";
+
+/**
+ * Pure store logic: merge the live OnePass catalog with Firestore curation
+ * (categories, featured pins, overrides) and apply visibility rules.
+ * Kept framework-free so it can be unit-tested without React or Firebase.
+ */
+
+const VISIBILITIES: Visibility[] = ["all", "member_only", "admin_only"];
+
+export function asVisibility(value: string | null | undefined): Visibility {
+  return VISIBILITIES.includes(value as Visibility) ? (value as Visibility) : "all";
+}
+
+export function enrichApps(
+  apps: PublicApp[],
+  categories: StoreCategory[],
+  featured: FeaturedEntry[],
+  overrides: AppOverride[],
+): EnrichedApp[] {
+  const categoryBySlug = new Map(categories.map((category) => [category.slug, category]));
+  const featuredByAppId = new Map(featured.map((entry) => [entry.appId, entry]));
+  const overrideByAppId = new Map(overrides.map((entry) => [entry.appId, entry]));
+
+  return apps.map((app) => {
+    const override = overrideByAppId.get(app.id);
+    const categorySlug = override?.categorySlug ?? null;
+    const category = categorySlug ? categoryBySlug.get(categorySlug) : undefined;
+    const featuredEntry = featuredByAppId.get(app.id);
+    return {
+      ...app,
+      visibility: asVisibility(app.visibility),
+      storeCategorySlug: categorySlug,
+      storeCategoryName: category?.name ?? null,
+      // Categories carry the visibility; apps inherit it. Without a
+      // category assignment the OnePass visibility governs.
+      storeVisibility: category ? category.visibility : asVisibility(app.visibility),
+      tags: override?.tags ?? [],
+      featured: Boolean(featuredEntry),
+      featuredOrder: featuredEntry?.sortOrder ?? Number.MAX_SAFE_INTEGER,
+      hiddenInStore: override?.hidden === true,
+    };
+  });
+}
+
+/** Apps the current visitor may see in the storefront. */
+export function visibleApps(
+  apps: EnrichedApp[],
+  session: { signedIn: boolean; isAdmin: boolean },
+): EnrichedApp[] {
+  return apps.filter((app) => {
+    if (app.hiddenInStore) return false;
+    if (app.storeVisibility === "admin_only") return session.isAdmin;
+    if (app.storeVisibility === "member_only") return session.signedIn;
+    return true;
+  });
+}
+
+export function featuredApps(apps: EnrichedApp[]): EnrichedApp[] {
+  return apps
+    .filter((app) => app.featured)
+    .sort((a, b) => a.featuredOrder - b.featuredOrder || a.name.localeCompare(b.name));
+}
+
+/** True when the app offers CardShell widgets (manifest signal from OnePass). */
+export function hasCardShell(app: EnrichedApp): boolean {
+  if (Array.isArray(app.cardshells) && app.cardshells.length > 0) return true;
+  const manifest = app.tool_manifest;
+  if (!manifest) return false;
+  const shells = manifest.cardshells ?? manifest.cardshell;
+  return Array.isArray(shells) ? shells.length > 0 : Boolean(shells);
+}
+
+/** True when the app accepts OnePass tool operators. */
+export function acceptsOperators(app: EnrichedApp): boolean {
+  if (app.scopes.includes("operator.access")) return true;
+  const manifest = app.tool_manifest;
+  if (!manifest) return false;
+  const operator = manifest.operator as Record<string, unknown> | undefined;
+  const roles = manifest.operator_roles ?? operator?.roles;
+  return Array.isArray(roles) ? roles.length > 0 : Boolean(operator);
+}
+
+/** True when OnePass marks the app as an admin system. */
+export function isAdminSystemApp(app: EnrichedApp): boolean {
+  return app.is_admin_system === true || app.storeVisibility === "admin_only";
+}
+
+/** Human label for each visibility level. */
+export function visibilityLabel(visibility: Visibility): string {
+  switch (visibility) {
+    case "admin_only":
+      return "Admins only";
+    case "member_only":
+      return "Members only";
+    default:
+      return "Everyone";
+  }
+}

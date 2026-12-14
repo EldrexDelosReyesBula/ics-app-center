@@ -1,0 +1,11 @@
+{
+  "firestore": {
+    "rules": "firestore.rules",
+    "indexes": "firestore.indexes.json"
+  },
+  "apphosting": {
+    "backendId": "icsapp-center",
+    "rootDirectory": ".",
+    "ignore": ["node_modules", ".next", ".git"]
+  }
+}

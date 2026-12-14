@@ -1,0 +1,253 @@
+"use client";
+
+import * as React from "react";
+import Image from "next/image";
+import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { Button } from "@/components/ui/button";
+import { Icon } from "@/components/lyra/icon";
+import { useSession, type SessionUser } from "@/components/providers/auth-provider";
+import { useTheme } from "@/components/providers/theme-provider";
+import { onepassBaseUrl } from "@/lib/env";
+import { cn, initials } from "@/lib/utils";
+
+function ThemeToggle() {
+  const { theme, toggleTheme } = useTheme();
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      onClick={toggleTheme}
+      aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}
+      className="text-muted-foreground hover:text-foreground"
+    >
+      <Icon name={theme === "dark" ? "sun" : "moon"} size={20} />
+    </Button>
+  );
+}
+
+function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => void }) {
+  const [open, setOpen] = React.useState(false);
+  const menuRef = React.useRef<HTMLDivElement>(null);
+
+  React.useEffect(() => {
+    if (!open) return;
+    const onPointerDown = (event: PointerEvent) => {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) setOpen(false);
+    };
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === "Escape") setOpen(false);
+    };
+    document.addEventListener("pointerdown", onPointerDown);
+    document.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("pointerdown", onPointerDown);
+      document.removeEventListener("keydown", onKeyDown);
+    };
+  }, [open]);
+
+  const itemClass =
+    "flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm transition-colors hover:bg-accent focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring";
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        onClick={() => setOpen((value) => !value)}
+        aria-haspopup="menu"
+        aria-expanded={open}
+        className="flex items-center gap-2 rounded-xl border bg-background py-1.5 pl-1.5 pr-2.5 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:border-primary/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:scale-[0.97]"
+      >
+        <span className="flex size-8 items-center justify-center rounded-lg bg-primary font-display text-[13px] font-bold text-primary-foreground" aria-hidden="true">
+          {initials(user.name ?? user.email ?? "User")}
+        </span>
+        <span className="hidden max-w-36 truncate text-sm font-medium md:block">{user.name ?? "OnePass member"}</span>
+        <Icon name="chevronDown" size={16} className="text-muted-foreground" />
+      </button>
+
+      {open ? (
+        <div
+          role="menu"
+          aria-label="Account"
+          className="absolute right-0 top-full z-50 mt-2 w-64 origin-top-right rounded-xl border bg-popover p-1.5 shadow-lg [animation:spring-pop_.3s_cubic-bezier(0.34,1.56,0.64,1)]"
+        >
+          <div className="border-b px-3 py-2.5">
+            <p className="truncate text-sm font-semibold">{user.name ?? "OnePass member"}</p>
+            {user.email ? <p className="truncate text-xs text-muted-foreground">{user.email}</p> : null}
+            <p className="mt-0.5 text-xs capitalize text-muted-foreground">{user.role ?? "member"} account</p>
+          </div>
+          <div className="py-1">
+            {user.isAdmin ? (
+              <Link href="/admin" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                <Icon name="shield" size={18} /> Admin console
+              </Link>
+            ) : null}
+            <a href={`${onepassBaseUrl}/onepass`} role="menuitem" className={itemClass} target="_blank" rel="noopener noreferrer">
+              <Icon name="idCard" size={18} /> OnePass profile
+              <Icon name="external" size={14} className="ml-auto text-muted-foreground" />
+            </a>
+            <Link href="/connected" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+              <Icon name="plugs" size={18} /> Connected apps
+            </Link>
+            <button
+              type="button"
+              role="menuitem"
+              className={cn(itemClass, "w-full text-left text-destructive hover:bg-destructive/10")}
+              onClick={() => {
+                setOpen(false);
+                onSignOut();
+              }}
+            >
+              <Icon name="signOut" size={18} /> Sign out
+            </button>
+          </div>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+function AccountArea() {
+  const session = useSession();
+
+  if (session.status === "loading") {
+    return <span aria-label="Checking OnePass session" className="skeleton size-10 rounded-xl" />;
+  }
+
+  if (session.status === "authenticated" && session.user) {
+    return <AccountMenu user={session.user} onSignOut={session.signOut} />;
+  }
+
+  if (!session.signInConfigured) {
+    return (
+      <Button type="button" variant="outline" disabled aria-disabled="true">
+        <Icon name="signIn" size={16} />
+        Sign in with OnePass
+      </Button>
+    );
+  }
+
+  return (
+    <Button
+      type="button"
+      onClick={() => void session.signIn().catch(() => undefined)}
+      aria-label="Sign in with OnePass"
+    >
+      <Icon name="signIn" size={18} />
+      {session.consentRequired ? "Continue sign-in" : "Sign in with OnePass"}
+    </Button>
+  );
+}
+
+export function SiteHeader() {
+  const pathname = usePathname();
+  const session = useSession();
+  const isAdmin = session.user?.isAdmin === true;
+
+  const links = [
+    { href: "/", label: "Home", icon: "home" as const, active: pathname === "/", external: false },
+    { href: "/docs", label: "Docs", icon: "book" as const, active: pathname.startsWith("/docs"), external: false },
+    ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "shield" as const, active: pathname.startsWith("/admin"), external: false }] : []),
+  ];
+  const connectedAppsLink = {
+    href: "/connected",
+    label: "Connected apps",
+    icon: "plugs" as const,
+  };
+
+  return (
+    <>
+    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
+      <div className="container flex h-16 items-center gap-3">
+        <Link href="/" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="ICS App Center home">
+          <Image
+            src="/logo.png"
+            alt=""
+            width={850}
+            height={631}
+            priority
+            className="h-10 w-auto shrink-0 object-contain"
+          />
+          <span className="leading-tight">
+            <span className="block font-display text-[17px] font-bold tracking-tight">ICS App Center</span>
+            <span className="hidden text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:block">OnePass ecosystem</span>
+          </span>
+        </Link>
+
+        <nav aria-label="Primary" className="ml-4 hidden items-center gap-1 md:flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={link.active ? "page" : undefined}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                link.active ? "bg-primary/10 text-primary" : "text-muted-foreground hover:bg-accent hover:text-foreground",
+              )}
+            >
+              <Icon name={link.icon} size={18} />
+              {link.label}
+            </Link>
+          ))}
+          <Link
+            href={connectedAppsLink.href}
+            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+          >
+            <Icon name={connectedAppsLink.icon} size={18} />
+            {connectedAppsLink.label}
+          </Link>
+        </nav>
+
+        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+          <ThemeToggle />
+          <AccountArea />
+        </div>
+      </div>
+
+    </header>
+
+      {/* Mobile bottom tab bar: thumb-reach primary navigation with icon + label metaphors. */}
+      <nav
+        aria-label="Primary mobile"
+        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/92 backdrop-blur-md md:hidden"
+        style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
+      >
+        <div className="flex">
+          {links.map((link) => (
+            <Link
+              key={link.href}
+              href={link.href}
+              aria-current={link.active ? "page" : undefined}
+              className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+            >
+              <span
+                className={cn(
+                  "flex items-center justify-center rounded-full px-4 py-1 transition-colors",
+                  link.active ? "bg-primary/12 text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon name={link.icon} size={21} />
+              </span>
+              <span className={link.active ? "text-primary" : "text-muted-foreground"}>{link.label}</span>
+            </Link>
+          ))}
+          <Link
+            href={connectedAppsLink.href}
+            className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
+          >
+            <span
+              className={cn(
+                "flex items-center justify-center rounded-full px-4 py-1 transition-colors",
+                pathname.startsWith("/connected") ? "bg-primary/12 text-primary" : "text-muted-foreground",
+              )}
+            >
+              <Icon name={connectedAppsLink.icon} size={21} />
+            </span>
+            <span className={pathname.startsWith("/connected") ? "text-primary" : "text-muted-foreground"}>Connected</span>
+          </Link>
+        </div>
+      </nav>
+    </>
+  );
+}

@@ -1,0 +1,252 @@
+"use client";
+
+import {
+  addDoc,
+  collection,
+  deleteDoc,
+  doc,
+  getDocs,
+  onSnapshot,
+  orderBy,
+  query,
+  serverTimestamp,
+  setDoc,
+  where,
+  type Unsubscribe,
+} from "firebase/firestore";
+import { getDb } from "./firebase";
+import { slugify } from "./utils";
+import type {
+  AppOverride,
+  AppReportInput,
+  FeaturedEntry,
+  InstallRecord,
+  StoreCategory,
+  Visibility,
+} from "./types";
+
+/**
+ * Browser Firestore access for the App Center store.
+ *
+ * Reads are public (categories/featured/overrides shape the storefront).
+ * Writes from the browser are limited by firestore.rules to:
+ *  - reports: create-only, validated fields, no reads.
+ *  - installs: docs keyed `${userHash}_${appId}` holding hashes only.
+ * Category/featured/report administration goes through /api/admin/*
+ * (Admin SDK) after OnePass token verification — never from here.
+ */
+
+export const COLLECTION_NAMES = {
+  categories: "categories",
+  featuredApps: "featured_apps",
+  appOverrides: "app_overrides",
+  reports: "reports",
+  installs: "installs",
+} as const;
+
+const VISIBILITIES: Visibility[] = ["all", "member_only", "admin_only"];
+
+function asVisibility(value: unknown): Visibility {
+  return VISIBILITIES.includes(value as Visibility) ? (value as Visibility) : "all";
+}
+
+function timestampToIso(value: unknown): string {
+  if (value && typeof value === "object" && "toDate" in value) {
+    try {
+      return (value as { toDate: () => Date }).toDate().toISOString();
+    } catch {
+      return new Date().toISOString();
+    }
+  }
+  return new Date().toISOString();
+}
+
+/** Subscribe to store categories. Resolves [] when Firebase is not configured. */
+export function subscribeCategories(onData: (categories: StoreCategory[]) => void, onError?: (error: Error) => void): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData([]);
+      return;
+    }
+    unsubscribe = onSnapshot(
+      query(collection(db, COLLECTION_NAMES.categories), orderBy("sortOrder", "asc")),
+      (snapshot) => {
+        const categories: StoreCategory[] = snapshot.docs.map((snap) => {
+          const data = snap.data() as Record<string, unknown>;
+          return {
+            id: snap.id,
+            name: typeof data.name === "string" ? data.name : snap.id,
+            slug: typeof data.slug === "string" && data.slug ? data.slug : slugify(snap.id),
+            description: typeof data.description === "string" ? data.description : null,
+            visibility: asVisibility(data.visibility),
+            sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 0,
+            icon: typeof data.icon === "string" ? data.icon : null,
+          };
+        });
+        onData(categories);
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/** Subscribe to featured apps (ordered). */
+export function subscribeFeatured(onData: (entries: FeaturedEntry[]) => void, onError?: (error: Error) => void): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData([]);
+      return;
+    }
+    unsubscribe = onSnapshot(
+      query(collection(db, COLLECTION_NAMES.featuredApps), orderBy("sortOrder", "asc")),
+      (snapshot) => {
+        onData(
+          snapshot.docs.map((snap) => {
+            const data = snap.data() as Record<string, unknown>;
+            return {
+              appId: typeof data.appId === "string" ? data.appId : snap.id,
+              sortOrder: typeof data.sortOrder === "number" ? data.sortOrder : 0,
+              note: typeof data.note === "string" ? data.note : null,
+            };
+          }),
+        );
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/** Subscribe to per-app curation overrides (category, tags, hidden). */
+export function subscribeOverrides(onData: (overrides: AppOverride[]) => void, onError?: (error: Error) => void): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData([]);
+      return;
+    }
+    unsubscribe = onSnapshot(
+      collection(db, COLLECTION_NAMES.appOverrides),
+      (snapshot) => {
+        onData(
+          snapshot.docs.map((snap) => {
+            const data = snap.data() as Record<string, unknown>;
+            return {
+              appId: typeof data.appId === "string" ? data.appId : snap.id,
+              categorySlug: typeof data.categorySlug === "string" ? data.categorySlug : null,
+              tags: Array.isArray(data.tags) ? data.tags.filter((tag): tag is string => typeof tag === "string") : [],
+              hidden: data.hidden === true,
+            };
+          }),
+        );
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/** File a report. Create-only in Firestore rules; returns the doc id. */
+export async function createReport(report: AppReportInput): Promise<string> {
+  const db = await getDb();
+  if (!db) throw new Error("App Center storage is not configured (Firebase env vars missing).");
+  const ref = await addDoc(collection(db, COLLECTION_NAMES.reports), {
+    appId: report.appId.slice(0, 128),
+    appName: report.appName.slice(0, 200),
+    reason: report.reason.slice(0, 80),
+    details: report.details.slice(0, 2000),
+    reporterHash: report.reporterHash,
+    status: "open",
+    createdAt: serverTimestamp(),
+  });
+  return ref.id;
+}
+
+/** Record an install under a hashed user id. Stores no personal data. */
+export async function recordInstall(userHash: string, appId: string): Promise<void> {
+  const db = await getDb();
+  if (!db || !userHash) return;
+  await setDoc(
+    doc(db, COLLECTION_NAMES.installs, `${userHash}_${appId}`),
+    { userHash, appId, installedAt: new Date().toISOString(), updatedAt: serverTimestamp() },
+    { merge: true },
+  );
+}
+
+/** Remove an install record (local uninstall). */
+export async function removeInstallRecord(userHash: string, appId: string): Promise<void> {
+  const db = await getDb();
+  if (!db || !userHash) return;
+  await deleteDoc(doc(db, COLLECTION_NAMES.installs, `${userHash}_${appId}`));
+}
+
+/** Load installs for a hashed user id. */
+export async function fetchUserInstalls(userHash: string): Promise<InstallRecord[]> {
+  const db = await getDb();
+  if (!db || !userHash) return [];
+  const snapshot = await getDocs(
+    query(collection(db, COLLECTION_NAMES.installs), where("userHash", "==", userHash)),
+  );
+  return snapshot.docs.map((snap) => {
+    const data = snap.data() as Record<string, unknown>;
+    return {
+      id: snap.id,
+      userHash: typeof data.userHash === "string" ? data.userHash : userHash,
+      appId: typeof data.appId === "string" ? data.appId : snap.id.split("_").slice(1).join("_"),
+      installedAt: timestampToIso(data.installedAt ?? data.updatedAt),
+    };
+  });
+}
+
+/* ------------------------------------------------------------------ */
+/* Local (this-device) install memory                                  */
+/* ------------------------------------------------------------------ */
+
+const LOCAL_INSTALLS_KEY = "ac:installed-apps";
+
+export interface LocalInstall {
+  appId: string;
+  name: string;
+  installedAt: string;
+}
+
+export function readLocalInstalls(): LocalInstall[] {
+  try {
+    const raw = window.localStorage.getItem(LOCAL_INSTALLS_KEY);
+    if (!raw) return [];
+    const parsed = JSON.parse(raw) as unknown;
+    if (!Array.isArray(parsed)) return [];
+    return parsed.filter(
+      (entry): entry is LocalInstall =>
+        typeof entry === "object" &&
+        entry !== null &&
+        typeof (entry as LocalInstall).appId === "string",
+    );
+  } catch {
+    return [];
+  }
+}
+
+export function writeLocalInstall(install: LocalInstall): void {
+  try {
+    const existing = readLocalInstalls().filter((entry) => entry.appId !== install.appId);
+    window.localStorage.setItem(LOCAL_INSTALLS_KEY, JSON.stringify([install, ...existing]));
+  } catch {
+    // Storage unavailable (private mode) — installs still work via OnePass consent.
+  }
+}
+
+export function removeLocalInstall(appId: string): void {
+  try {
+    const existing = readLocalInstalls().filter((entry) => entry.appId !== appId);
+    window.localStorage.setItem(LOCAL_INSTALLS_KEY, JSON.stringify(existing));
+  } catch {
+    // Ignore — see writeLocalInstall.
+  }
+}

@@ -1,0 +1,107 @@
+/**
+ * Shared types for the ICS App Center.
+ *
+ * App metadata mirrors the OnePass public catalog payload
+ * (GET /api/v1/public/apps) exactly. Store-local data (categories,
+ * featured apps, overrides, reports, installs) lives in Firestore and
+ * never contains personal data from OnePass.
+ */
+
+export type Visibility = "all" | "member_only" | "admin_only";
+
+export interface PublicDeveloper {
+  name: string | null;
+  is_verified: boolean;
+}
+
+export interface Collaborator {
+  name: string;
+  role: string;
+}
+
+/** One application from the OnePass public catalog. */
+export interface PublicApp {
+  /** Public OAuth client_id (op_live_client_... / op_test_client_...). */
+  id: string;
+  name: string;
+  description: string | null;
+  logo_url: string | null;
+  homepage_url: string | null;
+  privacy_policy_url: string | null;
+  terms_url: string | null;
+  visibility: Visibility | string;
+  scopes: string[];
+  developer: PublicDeveloper;
+  collaborators: Collaborator[];
+  status: string | null;
+  /** Present only when OnePass includes them; treated as optional signals. */
+  is_admin_system?: boolean;
+  tool_manifest?: Record<string, unknown> | null;
+  cardshells?: unknown[];
+  created_at?: string | null;
+  [key: string]: unknown;
+}
+
+/** A storefront category managed by admins in Firestore. */
+export interface StoreCategory {
+  id: string;
+  name: string;
+  slug: string;
+  description: string | null;
+  /** Apps in this category inherit this visibility. */
+  visibility: Visibility;
+  sortOrder: number;
+  icon: string | null;
+}
+
+/** Firestore doc pinning an app to the Featured rail. */
+export interface FeaturedEntry {
+  appId: string;
+  sortOrder: number;
+  note: string | null;
+}
+
+/** Firestore doc curating one app: category assignment, tags, visibility in store. */
+export interface AppOverride {
+  appId: string;
+  categorySlug: string | null;
+  tags: string[];
+  hidden: boolean;
+}
+
+/** A PublicApp merged with its Firestore curation (when present). */
+export interface EnrichedApp extends PublicApp {
+  storeCategorySlug: string | null;
+  storeCategoryName: string | null;
+  storeVisibility: Visibility;
+  tags: string[];
+  featured: boolean;
+  featuredOrder: number;
+  hiddenInStore: boolean;
+}
+
+export type ReportStatus = "open" | "reviewing" | "resolved";
+
+export interface AppReportInput {
+  appId: string;
+  appName: string;
+  reason: string;
+  details: string;
+  reporterHash: string | null;
+}
+
+/** An install record. Keyed by a SHA-256 hash of the OnePass sub — no PII. */
+export interface InstallRecord {
+  id: string;
+  userHash: string;
+  appId: string;
+  installedAt: string;
+}
+
+export interface AppsResponse {
+  success: boolean;
+  count: number;
+  data: PublicApp[];
+  source: "onepass-public" | "onepass-directory";
+  fetchedAt: string;
+}

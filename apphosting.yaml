@@ -1,0 +1,21 @@
+# Firebase App Hosting config for the ICS App Center.
+# Docs: https://firebase.google.com/docs/app-hosting
+# Alternative: deploy on Vercel (zero config needed — see vercel.json).
+runConfig:
+  minInstances: 0
+  maxInstances: 10
+  cpu: 1
+  memoryMiB: 512
+
+env:
+  - variable: NEXT_PUBLIC_ONEPASS_BASE_URL
+    value: https://onepass-gdbe.onrender.com
+  - variable: NEXT_PUBLIC_ONEPASS_SCOPES
+    value: openid profile email
+  - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
+    value: eldrex-9ab27
+  # NEXT_PUBLIC_FIREBASE_* web config values and the server-only
+  # FIREBASE_SERVICE_ACCOUNT_JSON / APP_CENTER_WEBHOOK_SECRET should be
+  # bound from Google Secret Manager in the Firebase console, e.g.:
+  # - variable: FIREBASE_SERVICE_ACCOUNT_JSON
+  #   secret: firebase_service_account_json

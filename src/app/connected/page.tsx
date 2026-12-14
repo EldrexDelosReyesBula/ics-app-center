@@ -1,0 +1,286 @@
+"use client";
+
+import * as React from "react";
+import Link from "next/link";
+import { Button } from "@/components/ui/button";
+import { Card } from "@/components/ui/card";
+import { Badge } from "@/components/ui/badge";
+import { Skeleton } from "@/components/ui/skeleton";
+import { Icon } from "@/components/lyra/icon";
+import { currentAccessToken, useSession } from "@/components/providers/auth-provider";
+import { useToast } from "@/components/providers/toast-provider";
+import { useInstalled } from "@/hooks/use-installed";
+import { useStoreData } from "@/hooks/use-store-data";
+import { AppLogo } from "@/components/store/app-logo";
+import { EmptyState } from "@/components/store/empty-state";
+import { scopeInfo } from "@/lib/scopes";
+import { onepassBaseUrl } from "@/lib/env";
+import { formatDate } from "@/lib/utils";
+import type { EnrichedApp } from "@/lib/types";
+
+/**
+ * "Connected apps" panel inside the App Center.
+ * Lists live OnePass authorizations (via /api/onepass/connected proxy):
+ * app, granted scopes in plain language, connected date, and revoke.
+ * Deep controls (pause, data deletion, per-app settings) stay in OnePass.
+ */
+
+interface ConnectedSummary {
+  client_id: string | null;
+  name: string | null;
+  description: string | null;
+  logo_url: string | null;
+  website: string | null;
+  environment: string | null;
+  status: string | null;
+  granted_scopes: string[];
+  granted_at: string | null;
+}
+
+function statusBadge(status: string | null): { label: string; variant: "success" | "warning" | "secondary" | "outline" } {
+  switch ((status ?? "active").toLowerCase()) {
+    case "active":
+      return { label: "Active", variant: "success" };
+    case "paused":
+      return { label: "Paused", variant: "warning" };
+    case "deactivated":
+      return { label: "Deactivated", variant: "secondary" };
+    default:
+      return { label: status ?? "Active", variant: "outline" };
+  }
+}
+
+export default function ConnectedAppsPage() {
+  const session = useSession();
+  const store = useStoreData();
+  const { toast } = useToast();
+  const { forgetInstall } = useInstalled();
+  const [items, setItems] = React.useState<ConnectedSummary[] | null>(null);
+  const [error, setError] = React.useState<string | null>(null);
+  const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
+  const [busyId, setBusyId] = React.useState<string | null>(null);
+
+  const load = React.useCallback(async () => {
+    setError(null);
+    try {
+      const token = await currentAccessToken();
+      if (!token) {
+        setError("Your OnePass session expired. Sign in again to see connected apps.");
+        setItems([]);
+        return;
+      }
+      const response = await fetch("/api/onepass/connected", {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { applications?: ConnectedSummary[]; message?: string }
+        | null;
+      if (!response.ok || !body?.applications) {
+        throw new Error(body?.message ?? `Could not load connected apps (HTTP ${response.status}).`);
+      }
+      setItems(body.applications);
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Could not load connected apps.");
+      setItems([]);
+    }
+  }, []);
+
+  React.useEffect(() => {
+    if (session.status === "authenticated") void load();
+  }, [session.status, load]);
+
+  const catalogByClientId = React.useMemo(
+    () => new Map(store.apps.map((app) => [app.id, app])),
+    [store.apps],
+  );
+
+  async function handleRevoke(item: ConnectedSummary) {
+    const appId = item.client_id;
+    if (!appId) return;
+    setBusyId(appId);
+    try {
+      const token = await currentAccessToken();
+      const response = await fetch(`/api/onepass/connected/${encodeURIComponent(appId)}`, {
+        method: "DELETE",
+        headers: { Authorization: `Bearer ${token ?? ""}` },
+      });
+      const body = (await response.json().catch(() => null)) as { message?: string } | null;
+      if (!response.ok) throw new Error(body?.message ?? `Revoke failed (HTTP ${response.status}).`);
+      setItems((current) => (current ?? []).filter((entry) => entry.client_id !== appId));
+      setConfirmingId(null);
+      const catalogApp = catalogByClientId.get(appId);
+      await forgetInstall(appId, item.name ?? catalogApp?.name ?? "App");
+    } catch (revokeError) {
+      toast(revokeError instanceof Error ? revokeError.message : "Revoke failed.", "error");
+    } finally {
+      setBusyId(null);
+    }
+  }
+
+  return (
+    <div className="container max-w-4xl space-y-8 py-10 sm:py-12">
+      <header className="space-y-2">
+        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">Connected apps</h1>
+        <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">
+          Apps you have authorized with your OnePass account — live from OnePass. Review granted permissions here,
+          revoke access in one click, or open{" "}
+          <a href={`${onepassBaseUrl}/onepass/apps`} target="_blank" rel="noopener noreferrer" className="font-medium text-primary underline-offset-4 hover:underline">
+            OnePass Connected Apps
+          </a>{" "}
+          for pause and data-deletion controls.
+        </p>
+      </header>
+
+      {session.status === "loading" || (session.status === "authenticated" && items === null) ? (
+        <div className="space-y-3" aria-label="Loading connected apps">
+          {Array.from({ length: 3 }).map((_, index) => (
+            <Skeleton key={index} className="h-28" />
+          ))}
+        </div>
+      ) : session.status === "anonymous" ? (
+        <EmptyState
+          icon="plugs"
+          title="Sign in to see your authorizations"
+          description="Connected apps are tied to your OnePass account. Sign in with OnePass and this page will list every app you have authorized, with its granted permissions."
+        >
+          {session.signInConfigured ? (
+            <Button onClick={() => void session.signIn("/connected").catch(() => undefined)}>
+              <Icon name="signIn" size={16} />
+              Sign in with OnePass
+            </Button>
+          ) : null}
+          <Button asChild variant="outline">
+            <Link href="/">
+              <Icon name="storefront" size={16} />
+              Browse apps
+            </Link>
+          </Button>
+        </EmptyState>
+      ) : error ? (
+        <EmptyState icon="warning" title="Couldn’t load connected apps" description={error}>
+          <Button onClick={() => void load()}>
+            <Icon name="refresh" size={16} />
+            Retry
+          </Button>
+          <Button asChild variant="outline">
+            <a href={`${onepassBaseUrl}/onepass/apps`} target="_blank" rel="noopener noreferrer">
+              <Icon name="external" size={16} />
+              Open in OnePass
+            </a>
+          </Button>
+        </EmptyState>
+      ) : items && items.length === 0 ? (
+        <EmptyState
+          icon="package"
+          title="No connected apps yet"
+          description="When you connect an app from its listing, it appears here with the permissions you granted. You can revoke any connection at any time."
+        >
+          <Button asChild>
+            <Link href="/">
+              <Icon name="storefront" size={16} />
+              Browse the storefront
+            </Link>
+          </Button>
+        </EmptyState>
+      ) : (
+        <ul className="space-y-3">
+          {(items ?? []).map((item) => {
+            const catalogApp: EnrichedApp | undefined = item.client_id ? catalogByClientId.get(item.client_id) : undefined;
+            const displayName = item.name ?? catalogApp?.name ?? "Unknown app";
+            const busy = busyId === item.client_id;
+            return (
+              <li key={item.client_id ?? displayName}>
+                <Card className="p-5">
+                  <div className="flex flex-wrap items-start gap-4">
+                    <AppLogo
+                      name={displayName}
+                      logoUrl={item.logo_url ?? catalogApp?.logo_url ?? null}
+                      appId={item.client_id ?? displayName}
+                      className="size-14"
+                    />
+                    <div className="min-w-32 flex-1">
+                      <h2 className="flex flex-wrap items-center gap-2 font-display text-lg font-semibold leading-tight">
+                        {catalogApp && item.client_id ? (
+                          <Link href={`/apps/${encodeURIComponent(item.client_id)}`} className="underline-offset-4 hover:text-primary hover:underline">
+                            {displayName}
+                          </Link>
+                        ) : (
+                          displayName
+                        )}
+                        <Badge variant={statusBadge(item.status).variant}>
+                          <Icon name="check" size={13} weight="bold" />
+                          {statusBadge(item.status).label}
+                        </Badge>
+                        {item.environment === "test" ? <Badge variant="outline">Test</Badge> : null}
+                      </h2>
+                      <p className="mt-0.5 text-sm text-muted-foreground">
+                        {item.granted_at ? `Connected ${formatDate(item.granted_at)}` : "Connected via OnePass"}
+                        {catalogApp?.developer.name ? ` · by ${catalogApp.developer.name}` : ""}
+                      </p>
+                      {item.description || catalogApp?.description ? (
+                        <p className="mt-2 line-clamp-2 text-sm leading-relaxed text-muted-foreground">
+                          {item.description ?? catalogApp?.description}
+                        </p>
+                      ) : null}
+                    </div>
+                  </div>
+
+                  {item.granted_scopes.length > 0 ? (
+                    <ul className="mt-4 space-y-1.5" aria-label={`Permissions granted to ${displayName}`}>
+                      {item.granted_scopes.map((scope) => (
+                        <li key={scope} className="flex flex-wrap items-baseline gap-x-2 text-sm">
+                          <Icon name="check" size={15} weight="bold" className="translate-y-0.5 text-primary" />
+                          <span className="font-medium">{scopeInfo(scope).label}</span>
+                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-[11px] text-muted-foreground">{scope}</code>
+                        </li>
+                      ))}
+                    </ul>
+                  ) : null}
+
+                  <div className="mt-4 flex flex-wrap gap-2 border-t pt-4">
+                    {confirmingId === item.client_id ? (
+                      <>
+                        <span className="self-center text-sm text-muted-foreground">Revoke {displayName}? It loses access immediately.</span>
+                        <Button type="button" size="sm" variant="destructive" disabled={busy} onClick={() => void handleRevoke(item)}>
+                          {busy ? "Revoking…" : "Revoke access"}
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => setConfirmingId(null)}>
+                          Keep
+                        </Button>
+                      </>
+                    ) : (
+                      <>
+                        <Button type="button" size="sm" variant="ghost" className="text-destructive hover:text-destructive" onClick={() => setConfirmingId(item.client_id)}>
+                          <Icon name="trash" size={15} />
+                          Revoke
+                        </Button>
+                        <a
+                          href={`${onepassBaseUrl}/onepass/apps`}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          className="inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-sm text-muted-foreground transition-colors hover:bg-accent hover:text-foreground"
+                        >
+                          <Icon name="gear" size={15} />
+                          More controls in OnePass
+                          <Icon name="external" size={13} />
+                        </a>
+                      </>
+                    )}
+                  </div>
+                </Card>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+
+      <div className="rounded-xl border bg-muted/40 p-4 text-sm text-muted-foreground">
+        <p className="flex items-start gap-2">
+          <Icon name="shield" size={18} className="mt-0.5 shrink-0 text-primary" />
+          Revoking here calls OnePass directly: consent and tokens are invalidated there and the app is notified by
+          webhook. This page never stores those tokens — it reads your authorizations live on each visit.
+        </p>
+      </div>
+    </div>
+  );
+}
