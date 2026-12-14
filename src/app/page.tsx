@@ -9,19 +9,20 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Icon } from "@/components/lyra/icon";
 import { useSession } from "@/components/providers/auth-provider";
 import { useInstalled } from "@/hooks/use-installed";
+import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { AppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
 import { FeaturedStack } from "@/components/store/featured-stack";
-import { VerifiedSeal } from "@/components/store/badges";
+import { ConnectCount, TrustBadgeSeal } from "@/components/store/badges";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
 import type { EnrichedApp, Visibility } from "@/lib/types";
 
 type Filter = "all" | `cat:${string}` | `vis:${Visibility}`;
-type SortKey = "name-asc" | "name-desc" | "scopes-asc" | "scopes-desc";
+type SortKey = "name-asc" | "name-desc" | "scopes-asc" | "scopes-desc" | "connected-desc";
 
 const selectClass =
   "h-10 appearance-none rounded-xl border border-input bg-background py-2 pl-3 pr-9 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-1 focus-visible:ring-offset-background";
@@ -42,7 +43,7 @@ function matchesQuery(app: EnrichedApp, query: string): boolean {
   return q.split(/\s+/).every((word) => haystack.includes(word));
 }
 
-function sortApps(apps: EnrichedApp[], sort: SortKey): EnrichedApp[] {
+function sortApps(apps: EnrichedApp[], sort: SortKey, connectCounts?: Record<string, number>): EnrichedApp[] {
   const copy = [...apps];
   switch (sort) {
     case "name-desc":
@@ -51,24 +52,30 @@ function sortApps(apps: EnrichedApp[], sort: SortKey): EnrichedApp[] {
       return copy.sort((a, b) => a.scopes.length - b.scopes.length || a.name.localeCompare(b.name));
     case "scopes-desc":
       return copy.sort((a, b) => b.scopes.length - a.scopes.length || a.name.localeCompare(b.name));
+    case "connected-desc":
+      return copy.sort(
+        (a, b) =>
+          (connectCounts?.[b.id] ?? 0) - (connectCounts?.[a.id] ?? 0) || a.name.localeCompare(b.name),
+      );
     default:
       return copy.sort((a, b) => a.name.localeCompare(b.name));
   }
 }
 
-function RailCard({ app, meta }: { app: EnrichedApp; meta: string }) {
+function RailCard({ app, meta, connectCount }: { app: EnrichedApp; meta: string; connectCount?: number }) {
   return (
     <Link
       href={`/apps/${encodeURIComponent(app.id)}`}
-      className="flex w-64 shrink-0 snap-start items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+      className="rim-card flex w-64 shrink-0 snap-start items-center gap-3 rounded-xl border bg-card p-3.5 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
     >
       <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-11" />
       <span className="min-w-0">
         <span className="flex items-center gap-1 font-display text-[15px] font-semibold leading-tight">
           <span className="truncate">{app.name}</span>
-          <VerifiedSeal app={app} />
+          <TrustBadgeSeal app={app} className="size-[18px]" />
         </span>
         <span className="block truncate text-xs text-muted-foreground">{meta}</span>
+        <ConnectCount count={connectCount} className="mt-0.5 text-xs" />
       </span>
     </Link>
   );
@@ -78,6 +85,7 @@ export default function HomePage() {
   const store = useStoreData();
   const session = useSession();
   const { installedIds } = useInstalled();
+  const connectCounts = useInstallCounts();
   const [query, setQuery] = React.useState("");
   const [filter, setFilter] = React.useState<Filter>("all");
   const [sort, setSort] = React.useState<SortKey>("name-asc");
@@ -114,8 +122,8 @@ export default function HomePage() {
       list = list.filter((app) => app.storeVisibility === visibility);
     }
     list = list.filter((app) => matchesQuery(app, query));
-    return sortApps(list, sort);
-  }, [store.visibleApps, filter, query, sort]);
+    return sortApps(list, sort, connectCounts);
+  }, [store.visibleApps, filter, query, sort, connectCounts]);
 
   const isDefaultView = filter === "all" && query.trim() === "";
 
@@ -265,7 +273,7 @@ export default function HomePage() {
               </p>
             </div>
           </div>
-          <FeaturedStack apps={featuredToShow} installedIds={installedIds} />
+          <FeaturedStack apps={featuredToShow} installedIds={installedIds} connectCounts={connectCounts} />
         </section>
       ) : null}
 
@@ -321,7 +329,7 @@ export default function HomePage() {
           </h2>
           <div className="no-scrollbar -mx-4 flex snap-x gap-3 overflow-x-auto px-4 pb-2">
             {recentRail.map((app) => (
-              <RailCard key={app.id} app={app} meta={`Added ${formatDate(app.created_at)}`} />
+              <RailCard key={app.id} app={app} meta={`Added ${formatDate(app.created_at)}`} connectCount={connectCounts[app.id]} />
             ))}
           </div>
         </section>
@@ -341,6 +349,7 @@ export default function HomePage() {
               <select id="app-sort" value={sort} onChange={(event) => setSort(event.target.value as SortKey)} className={selectClass}>
                 <option value="name-asc">Name A–Z</option>
                 <option value="name-desc">Name Z–A</option>
+                <option value="connected-desc">Most connected</option>
                 <option value="scopes-asc">Fewest permissions</option>
                 <option value="scopes-desc">Most permissions</option>
               </select>
@@ -420,9 +429,13 @@ export default function HomePage() {
           </EmptyState>
         ) : (
           <div className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {filtered.map((app) => (
-              <div key={app.id} className="animate-fade-in-up">
-                <AppCard app={app} installed={installedIds.has(app.id)} />
+            {filtered.map((app, index) => (
+              <div
+                key={app.id}
+                className="animate-fade-in-up"
+                style={{ animationDelay: `${Math.min(index, 11) * 45}ms` }}
+              >
+                <AppCard app={app} installed={installedIds.has(app.id)} connectCount={connectCounts[app.id]} />
               </div>
             ))}
           </div>
@@ -448,7 +461,7 @@ export default function HomePage() {
           </p>
         </div>
         <div className="grid gap-4 md:grid-cols-3">
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="hammer" size={22} />
             </span>
@@ -473,7 +486,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="idCard" size={22} />
             </span>
@@ -498,7 +511,7 @@ export default function HomePage() {
             </div>
           </div>
 
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+          <div className="rim-card flex flex-col rounded-xl border bg-card p-6 shadow-sm transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
               <Icon name="plugs" size={22} />
             </span>

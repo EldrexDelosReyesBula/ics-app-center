@@ -158,7 +158,7 @@ export function SiteHeader() {
 
   return (
     <>
-    <header className="sticky top-0 z-40 border-b bg-background/85 backdrop-blur-md">
+    <header className="glass-refract sticky top-0 z-40 border-b border-border/70 bg-background/80 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35)] dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.07)]">
       <div className="container flex h-16 items-center gap-3">
         <Link href="/" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="ICS App Center home">
           <Image
@@ -210,7 +210,7 @@ export function SiteHeader() {
       {/* Mobile bottom tab bar: thumb-reach primary navigation with icon + label metaphors. */}
       <nav
         aria-label="Primary mobile"
-        className="fixed inset-x-0 bottom-0 z-40 border-t bg-background/92 backdrop-blur-md md:hidden"
+        className="glass-refract fixed inset-x-0 bottom-0 z-40 border-t border-border/70 bg-background/85 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35)] dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.07)] md:hidden"
         style={{ paddingBottom: "env(safe-area-inset-bottom)" }}
       >
         <div className="flex">

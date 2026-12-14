@@ -77,6 +77,10 @@ const config: Config = {
         shimmer: {
           "100%": { transform: "translateX(100%)" },
         },
+        float: {
+          "0%, 100%": { transform: "translate3d(0, 0, 0) scale(1)" },
+          "50%": { transform: "translate3d(0, -10px, 0) scale(1.06)" },
+        },
         "accordion-down": {
           from: { height: "0" },
           to: { height: "var(--radix-accordion-content-height)" },
@@ -90,6 +94,7 @@ const config: Config = {
         "spring-pop": "spring-pop 0.45s cubic-bezier(0.34, 1.56, 0.64, 1) both",
         "fade-in-up": "fade-in-up 0.5s cubic-bezier(0.34, 1.56, 0.64, 1) both",
         shimmer: "shimmer 1.6s infinite",
+        float: "float 7s ease-in-out infinite",
         "accordion-down": "accordion-down 0.2s ease-out",
         "accordion-up": "accordion-up 0.2s ease-out",
       },

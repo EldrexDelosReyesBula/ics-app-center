@@ -1,6 +1,6 @@
 import "server-only";
 import { adminUserHashesServer, onepassApiBaseUrl, sha256HexServer } from "./env-server";
-import type { PublicApp } from "./types";
+import type { PublicApp, TrustBadgeType } from "./types";
 
 /**
  * Server-side OnePass API access (route handlers only).
@@ -78,6 +78,49 @@ function normalizeApp(raw: Record<string, unknown>, source: "public" | "director
  * Throws with both upstream statuses when OnePass is unreachable so the
  * proxy route can return an honest 502 — the store never shows fake apps.
  */
+const TRUST_BADGE_TYPES: TrustBadgeType[] = ["official", "verified", "pending", "suspended", "revoked"];
+
+/**
+ * Fallback trust tier derived from public fields when the verification
+ * endpoint is unreachable. Mirrors OnePass's own precedence:
+ * suspended > revoked/withdrawn > official (admin system) > active > pending.
+ */
+function deriveTrustBadgeType(app: PublicApp): TrustBadgeType {
+  const status = (app.status ?? "").toLowerCase();
+  if (status === "suspended") return "suspended";
+  if (status === "revoked" || status === "withdrawn") return "revoked";
+  if (app.is_admin_system === true) return "official";
+  if (status === "active" || status === "") return "verified";
+  return "pending";
+}
+
+/**
+ * Enrich each app with its authoritative trust tier from
+ * GET /api/v1/apps/{id}/verification (badge_type + badge_asset_url).
+ * The public catalog payload intentionally omits admin-system/approval
+ * flags, so this is the only public source that can tell an official ICS
+ * tool from a verified campus app. Failures fall back to local derivation
+ * so a badge hiccup never empties the storefront.
+ */
+async function enrichTrustBadges(apps: PublicApp[]): Promise<PublicApp[]> {
+  return Promise.all(
+    apps.map(async (app) => {
+      const fallback = deriveTrustBadgeType(app);
+      try {
+        const { ok, body } = await fetchJson(`/api/v1/apps/${encodeURIComponent(app.id)}/verification`);
+        const data = asRecord(asRecord(body).data);
+        const type = data.badge_type;
+        if (ok && typeof type === "string" && TRUST_BADGE_TYPES.includes(type as TrustBadgeType)) {
+          return { ...app, trust_badge_type: type as TrustBadgeType, badge_asset_url: str(data.badge_asset_url) };
+        }
+      } catch {
+        // fall through to derived fallback
+      }
+      return { ...app, trust_badge_type: fallback };
+    }),
+  );
+}
+
 export async function fetchPublicApps(): Promise<{ apps: PublicApp[]; source: "onepass-public" | "onepass-directory" }> {
   const pub = await fetchJson("/api/v1/public/apps?limit=100").catch((error: unknown) => {
     throw new Error(`OnePass public apps unreachable: ${error instanceof Error ? error.message : "network error"}`);
@@ -87,7 +130,7 @@ export async function fetchPublicApps(): Promise<{ apps: PublicApp[]; source: "o
     const apps = (pubBody.data as unknown[])
       .map((entry) => normalizeApp(asRecord(entry), "public"))
       .filter((app) => app.id !== "");
-    return { apps, source: "onepass-public" };
+    return { apps: await enrichTrustBadges(apps), source: "onepass-public" };
   }
 
   const dir = await fetchJson("/api/v1/directory/apps?limit=100").catch(() => null);
@@ -96,7 +139,7 @@ export async function fetchPublicApps(): Promise<{ apps: PublicApp[]; source: "o
     const apps = (dirBody.applications as unknown[])
       .map((entry) => normalizeApp(asRecord(entry), "directory"))
       .filter((app) => app.id !== "");
-    return { apps, source: "onepass-directory" };
+    return { apps: await enrichTrustBadges(apps), source: "onepass-directory" };
   }
 
   throw new Error(

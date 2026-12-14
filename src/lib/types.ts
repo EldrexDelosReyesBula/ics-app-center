@@ -9,6 +9,14 @@
 
 export type Visibility = "all" | "member_only" | "admin_only";
 
+/**
+ * Trust tier from OnePass (GET /api/v1/apps/{id}/verification badge_type):
+ * official = admin-system tool, verified = certified app, pending = sandbox /
+ * awaiting review, suspended, revoked = unverified/withdrawn. Drives which
+ * Neocities badge seal the storefront shows (see components/store/badges.tsx).
+ */
+export type TrustBadgeType = "official" | "verified" | "pending" | "suspended" | "revoked";
+
 export interface PublicDeveloper {
   name: string | null;
   is_verified: boolean;
@@ -34,6 +42,10 @@ export interface PublicApp {
   developer: PublicDeveloper;
   collaborators: Collaborator[];
   status: string | null;
+  /** Trust tier seal (enriched server-side from the OnePass verification endpoint). */
+  trust_badge_type?: TrustBadgeType;
+  /** Neocities badge asset URL OnePass reports for this app, when available. */
+  badge_asset_url?: string | null;
   /** Present only when OnePass includes them; treated as optional signals. */
   is_admin_system?: boolean;
   tool_manifest?: Record<string, unknown> | null;

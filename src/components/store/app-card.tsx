@@ -4,7 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Icon } from "@/components/lyra/icon";
 import { AppLogo } from "./app-logo";
 import { InstallButton } from "./install-button";
-import { CapabilityBadges, VerifiedSeal } from "./badges";
+import { CapabilityBadges, ConnectCount, TrustBadgeSeal } from "./badges";
 import { visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
 import type { EnrichedApp } from "@/lib/types";
@@ -12,23 +12,26 @@ import type { EnrichedApp } from "@/lib/types";
 /**
  * Storefront app card (Google Play density, Lyra geometry).
  * The whole surface links to the detail page; the connect action stays a
- * separate, keyboard-reachable button beside it.
+ * separate, keyboard-reachable button beside it. Rim light + reflection
+ * sweep on hover (see .rim-card / .sheen in globals.css).
  */
 export function AppCard({
   app,
   installed,
   showCategory = true,
+  connectCount,
 }: {
   app: EnrichedApp;
   installed: boolean;
   showCategory?: boolean;
+  connectCount?: number;
 }) {
   const href = `/apps/${encodeURIComponent(app.id)}`;
   return (
-    <Card className="group relative flex h-full flex-col overflow-hidden transition-all duration-300 [transition-timing-function:cubic-bezier(0.34,1.56,0.64,1)] hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
+    <Card className="rim-card sheen group relative flex h-full flex-col overflow-hidden transition-all duration-300 ease-spring hover:-translate-y-1 hover:border-primary/40 hover:shadow-lg">
       <div className="flex flex-1 flex-col gap-3 p-5 pb-4">
         <div className="flex items-start gap-3">
-          <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-14" textClassName="text-lg" />
+          <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-14 transition-transform duration-300 ease-spring group-hover:scale-105" textClassName="text-lg" />
           <div className="min-w-0 flex-1">
             <h3 className="flex items-center gap-1.5 font-display text-[17px] font-semibold leading-tight tracking-tight">
               <Link
@@ -38,7 +41,7 @@ export function AppCard({
               >
                 {app.name}
               </Link>
-              <VerifiedSeal app={app} />
+              <TrustBadgeSeal app={app} />
             </h3>
             <p className="mt-0.5 truncate text-[13px] text-muted-foreground">
               {app.developer.name ?? "ICS developer"}
@@ -65,7 +68,11 @@ export function AppCard({
           <span className="block truncate text-[13px] font-medium">
             {showCategory && app.storeCategoryName ? app.storeCategoryName : visibilityLabel(app.storeVisibility)}
           </span>
-          {installed ? <span className="block truncate text-xs text-emerald-600 dark:text-emerald-400">Connected</span> : null}
+          {installed ? (
+            <span className="block truncate text-xs font-medium text-emerald-600 dark:text-emerald-400">Connected</span>
+          ) : connectCount && connectCount > 0 ? (
+            <ConnectCount count={connectCount} className="text-xs" />
+          ) : null}
         </div>
         <InstallButton app={app} installed={installed} compact />
       </div>

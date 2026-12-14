@@ -51,7 +51,7 @@ const storageRows: [string, string][] = [
   ["Theme preference", "localStorage, this browser only"],
   ["Connected list (signed out)", "localStorage, this browser only"],
   ["OnePass SDK session + PKCE state/verifiers", "Browser session storage via the official SDK; cleared on sign-out"],
-  ["Hashed install record (signed in)", "Firestore installs collection — hash + app ID + timestamps only"],
+  ["Hashed install record (signed in)", "Firestore installs collection — hash + app ID + timestamps only. Shown publicly only as an aggregated “N connected” count per app; individual records are never displayed."],
 ];
 
 export default function PrivacyPage() {

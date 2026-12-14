@@ -12,10 +12,11 @@ import { Icon } from "@/components/lyra/icon";
 import { useSession } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import { useInstalled } from "@/hooks/use-installed";
+import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppCard } from "@/components/store/app-card";
 import { AppLogo } from "@/components/store/app-logo";
-import { CapabilityBadges, OnePassBadge, VisibilityBadge } from "@/components/store/badges";
+import { CapabilityBadges, TrustBadge, VisibilityBadge } from "@/components/store/badges";
 import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
 import { ReportDialog } from "@/components/store/report-dialog";
@@ -50,6 +51,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
   const store = useStoreData();
   const session = useSession();
   const { installedIds, forgetInstall } = useInstalled();
+  const connectCounts = useInstallCounts();
   const { toast } = useToast();
   const router = useRouter();
   const pathname = usePathname();
@@ -64,6 +66,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
 
   const isAdmin = session.user?.isAdmin === true;
   const installed = installedIds.has(app.id);
+  const connectCount = connectCounts[app.id] ?? 0;
   const connectedToastShown = React.useRef(false);
 
   React.useEffect(() => {
@@ -136,13 +139,13 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
       ) : null}
 
       {/* Header */}
-      <Card className="overflow-hidden">
+      <Card className="rim-card sheen overflow-hidden">
         <CardContent className="p-6 sm:p-8">
           <div className="flex flex-col gap-6 sm:flex-row sm:items-start">
             <AppLogo name={app.name} logoUrl={app.logo_url} appId={app.id} className="size-24 sm:size-28" textClassName="text-3xl" />
             <div className="min-w-0 flex-1 space-y-3">
               <div className="flex flex-wrap items-center gap-2">
-                <OnePassBadge appId={app.id} variant="card" className="h-9" />
+                <TrustBadge app={app} size="lg" />
                 <VisibilityBadge app={app} />
                 <CapabilityBadges app={app} />
                 {app.featured ? (
@@ -197,9 +200,17 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
                   </Button>
                 ) : null}
               </div>
-              <p className="flex items-center gap-1.5 text-[13px] text-muted-foreground">
-                <Icon name="lock" size={14} />
-                Connecting asks OnePass for consent first. This store never receives the app’s access token.
+              <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[13px] text-muted-foreground">
+                <span className="inline-flex items-center gap-1.5">
+                  <Icon name="lock" size={14} />
+                  Connecting asks OnePass for consent first. This store never receives the app’s access token.
+                </span>
+                <span className="inline-flex items-center gap-1.5" aria-live="polite">
+                  <Icon name="users" size={14} />
+                  {connectCount > 0
+                    ? `${connectCount.toLocaleString()} user${connectCount === 1 ? "" : "s"} connected`
+                    : "No connections yet through the App Center"}
+                </span>
               </p>
             </div>
           </div>
@@ -260,7 +271,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
               </h2>
               <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-3">
                 {similar.map((entry) => (
-                  <AppCard key={entry.id} app={entry} installed={installedIds.has(entry.id)} showCategory={false} />
+                  <AppCard key={entry.id} app={entry} installed={installedIds.has(entry.id)} showCategory={false} connectCount={connectCounts[entry.id]} />
                 ))}
               </div>
             </section>
@@ -339,6 +350,10 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
                 <div className="flex justify-between gap-3">
                   <dt className="text-muted-foreground">Status in OnePass</dt>
                   <dd className="font-medium capitalize">{app.status ?? "Active listing"}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Users connected</dt>
+                  <dd className="font-medium">{connectCount.toLocaleString()}</dd>
                 </div>
                 {app.created_at ? (
                   <div className="flex justify-between gap-3">

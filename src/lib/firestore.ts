@@ -186,6 +186,41 @@ export async function removeInstallRecord(userHash: string, appId: string): Prom
   await deleteDoc(doc(db, COLLECTION_NAMES.installs, `${userHash}_${appId}`));
 }
 
+/**
+ * Subscribe to per-app connect counts, aggregated from hashed install
+ * records. Only the counts leave this function — user hashes and any
+ * personal data never reach the UI. Counts are public by design (they are
+ * the "how many users connected" signal on cards) and update live when a
+ * visitor connects. Resolves {} when Firebase is not configured.
+ */
+export function subscribeInstallCounts(
+  onData: (counts: Record<string, number>) => void,
+  onError?: (error: Error) => void,
+): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData({});
+      return;
+    }
+    unsubscribe = onSnapshot(
+      collection(db, COLLECTION_NAMES.installs),
+      (snapshot) => {
+        const counts: Record<string, number> = {};
+        for (const snap of snapshot.docs) {
+          const data = snap.data() as Record<string, unknown>;
+          const appId = typeof data.appId === "string" ? data.appId : snap.id.split("_").slice(1).join("_");
+          if (appId) counts[appId] = (counts[appId] ?? 0) + 1;
+        }
+        onData(counts);
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
 /** Load installs for a hashed user id. */
 export async function fetchUserInstalls(userHash: string): Promise<InstallRecord[]> {
   const db = await getDb();

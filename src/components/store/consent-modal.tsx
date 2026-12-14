@@ -179,7 +179,7 @@ export function ConsentModal({
                 title={`OnePass consent for ${app.name}`}
                 src={embedUrl}
                 sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
-                className="block h-[500px] w-full border-0 bg-background sm:h-[560px]"
+                className="block h-[min(560px,58dvh)] w-full border-0 bg-background"
               />
             ) : (
               <div className="flex h-[300px] flex-col items-center justify-center gap-3 text-sm text-muted-foreground" aria-live="polite">
@@ -200,12 +200,16 @@ export function ConsentModal({
           <p className="min-w-0 flex-1 text-xs text-muted-foreground">
             {app.scopes.length} permission{app.scopes.length === 1 ? "" : "s"} · decided on OnePass · token revoked after connecting
           </p>
-          {showFallback || phase === "denied" || phase === "error" ? (
-            <Button type="button" variant="outline" size="sm" onClick={() => void openFullPage()}>
-              <Icon name="external" size={15} />
-              Full-page consent
-            </Button>
-          ) : null}
+          <Button
+            type="button"
+            variant={showFallback || phase === "denied" || phase === "error" ? "outline" : "ghost"}
+            size="sm"
+            onClick={() => void openFullPage()}
+            title="Open the OnePass consent screen full-page (use this if the frame above stays blank)"
+          >
+            <Icon name="external" size={15} />
+            Full-page consent
+          </Button>
           <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
             Cancel
           </Button>
