@@ -40,7 +40,7 @@ Category visibility works the same way: when an admin assigns an app to a member
 | What you see | What it means |
 | --- | --- |
 | Embedded window stays blank | The frame was blocked (browser or sign-in cookies). Use **Full-page consent** in the modal footer. |
-| “Could not connect” + redirect URI mismatch | The app owner has not registered this store’s callback address in the OnePass Developer Console yet. Nothing was connected. |
+| “Could not connect” / REDIRECT_URI_MISMATCH on OnePass | The app owner has not registered this store’s callback address in the OnePass Developer Console yet. **Developers:** add `https://icsapp-center.vercel.app/install/callback` (and `https://icsapp-center.web.app/install/callback` if you also support that origin) to your app’s Redirect URIs, then get the change approved under Version History. Nothing was connected. |
 | Consent was cancelled | You pressed Deny (or closed the tab) on OnePass. Just press Connect again when ready. |
 | Sign-in loop or device challenge | OnePass device-trust intercepted the sign-in on a new browser. Approve the device or use the email code on OnePass, then retry Connect. |
 | App says Connected here but fails there | Consent succeeded here; the failure is inside the app. Use its homepage/support link, or revoke and reconnect from Connected apps. |
