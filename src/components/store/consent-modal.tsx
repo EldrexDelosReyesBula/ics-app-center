@@ -50,6 +50,9 @@ export function ConsentModal({
   const [phase, setPhase] = React.useState<"loading" | "ready" | "exchanging" | "denied" | "error">("loading");
   const [errorMessage, setErrorMessage] = React.useState<string | null>(null);
   const [showFallback, setShowFallback] = React.useState(false);
+  const [showRedirectPrompt, setShowRedirectPrompt] = React.useState(false);
+  const [embedAttempt, setEmbedAttempt] = React.useState(0);
+  const embedReadyRef = React.useRef(false);
   const exchangingRef = React.useRef(false);
 
   React.useEffect(() => {
@@ -58,6 +61,8 @@ export function ConsentModal({
       setPhase("loading");
       setErrorMessage(null);
       setShowFallback(false);
+      setShowRedirectPrompt(false);
+      embedReadyRef.current = false;
       exchangingRef.current = false;
       return;
     }
@@ -85,6 +90,21 @@ export function ConsentModal({
     };
   }, [open, app]);
 
+  // Embed load detection: OnePass posts ONEPASS_EMBED_READY once its consent
+  // frame actually renders. Silence past the timeout means the frame was
+  // refused/blocked (or the app hasn't registered this origin yet) — ask the
+  // user to continue via the full-page redirect instead of staring at a
+  // blank/refused frame. A late READY (slow cold start) dismisses the prompt.
+  React.useEffect(() => {
+    if (!open || !embedUrl) return;
+    embedReadyRef.current = false;
+    setShowRedirectPrompt(false);
+    const timer = window.setTimeout(() => {
+      if (!embedReadyRef.current) setShowRedirectPrompt(true);
+    }, 6000);
+    return () => window.clearTimeout(timer);
+  }, [open, embedUrl, embedAttempt]);
+
   React.useEffect(() => {
     if (!open) return;
     const onepassOrigin = (() => {
@@ -99,6 +119,12 @@ export function ConsentModal({
       if (event.origin !== onepassOrigin && event.origin !== window.location.origin) return;
       const data = event.data as { type?: string; code?: string; error?: string } | null;
       if (!data || typeof data.type !== "string") return;
+
+      if (data.type === "ONEPASS_EMBED_READY") {
+        embedReadyRef.current = true;
+        setShowRedirectPrompt(false);
+        return;
+      }
 
       if (data.type === "ONEPASS_CONSENT_DENIED") {
         setPhase("denied");
@@ -175,7 +201,7 @@ export function ConsentModal({
           <div className="relative flex min-h-0 flex-1 flex-col bg-muted/30">
             {embedUrl ? (
               <iframe
-                key={embedUrl}
+                key={`${embedUrl}#${embedAttempt}`}
                 title={`OnePass consent for ${app.name}`}
                 src={embedUrl}
                 sandbox="allow-scripts allow-forms allow-same-origin allow-popups"
@@ -187,6 +213,44 @@ export function ConsentModal({
                 Opening OnePass consent…
               </div>
             )}
+            {showRedirectPrompt && phase === "ready" ? (
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-3 bg-background/92 p-6 text-center backdrop-blur-sm" role="alertdialog" aria-labelledby="embed-redirect-title" aria-describedby="embed-redirect-desc">
+                <button
+                  type="button"
+                  aria-label="Dismiss and keep waiting"
+                  onClick={() => setShowRedirectPrompt(false)}
+                  className="absolute right-3 top-3 rounded-lg p-1.5 text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                >
+                  <Icon name="close" size={18} />
+                </button>
+                <span className="flex size-14 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-600 dark:text-amber-400">
+                  <Icon name="warning" size={26} />
+                </span>
+                <h3 id="embed-redirect-title" className="font-display text-lg font-semibold tracking-tight">
+                  OnePass couldn’t load here
+                </h3>
+                <p id="embed-redirect-desc" className="max-w-sm text-sm leading-relaxed text-muted-foreground">
+                  The sign-in window was blocked or took too long to respond. Continue on OnePass full-page instead —
+                  same consent, and you’ll return here after approving.
+                </p>
+                <div className="flex flex-wrap justify-center gap-2 pt-1">
+                  <Button type="button" onClick={() => void openFullPage()}>
+                    <Icon name="external" size={15} />
+                    Continue on OnePass
+                  </Button>
+                  <Button
+                    type="button"
+                    variant="outline"
+                    onClick={() => {
+                      setEmbedAttempt((attempt) => attempt + 1);
+                    }}
+                  >
+                    <Icon name="refresh" size={15} />
+                    Try loading again
+                  </Button>
+                </div>
+              </div>
+            ) : null}
             {phase === "exchanging" ? (
               <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/85 text-sm font-medium backdrop-blur-sm" role="status">
                 <Icon name="refresh" size={24} className="animate-spin text-primary" />
