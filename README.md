@@ -142,10 +142,18 @@ See `.env.example` for the full annotated list.
   type, caches 120s at the edge. Firestore curation (categories, featured,
   overrides) merges client-side in `src/lib/store.ts`. Visibility is
   enforced in the UI; OnePass re-enforces it on every API call.
-- **Sign-in:** `@icsnpc/onepass-members` SDK — cached token → refresh →
-  silent `prompt=none` iframe (relay at `/onepass-silent-callback.html`) →
-  full PKCE redirect as fallback. `consent_required` surfaces a
-  “Continue sign-in” prompt instead of looping.
+- **Sign-in:** `@icsnpc/onepass-members` SDK — tokens in memory only,
+  never persisted. Fresh loads restore silently (`prompt=none` iframe
+  same-site; one loop-guarded top-level `prompt=none` round-trip for
+  returning users cross-site), and the session is re-validated on
+  return-to-tab plus every 5 minutes while visible. It ends only on
+  positive OnePass evidence (revoked token, `login_required`, account
+  switch, suspension) — never on expiry, timeouts, or network errors.
+  Identity changes erase the old account's device list and remount
+  account-keyed UI; an explicit App Center sign-out sticks in this
+  browser until manual sign-in. `consent_required` surfaces a
+  “Continue sign-in” prompt instead of looping. See
+  `content/docs/security.md` § Session lifecycle.
 - **Connect (install):** PKCE redirect using the **target app’s** client_id
   and declared scopes, returning to `/install/callback`. The code is
   exchanged once, identity read, token revoked immediately, and a hashed

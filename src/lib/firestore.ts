@@ -382,9 +382,20 @@ export async function deleteReview(reviewerHash: string, appId: string): Promise
 
 /* ------------------------------------------------------------------ */
 /* Local (this-device) install memory                                  */
+/*                                                                     */
+/* Partitioned per account: a signed-in user's list lives under a key  */
+/* derived from their SHA-256 subject hash (never the raw subject),    */
+/* signed-out connects use an anonymous bucket. The account bucket is  */
+/* erased when that session ends (sign-out / account change) so the    */
+/* next person on a shared browser never inherits it. The legacy       */
+/* unpartitioned key is treated as anonymous contents and retired on   */
+/* first write/merge/clear.                                            */
 /* ------------------------------------------------------------------ */
 
 const LOCAL_INSTALLS_KEY = "ac:installed-apps";
+const LOCAL_INSTALLS_ANON_KEY = "ac:installed-apps:anon";
+
+export const ANON_INSTALLS_OWNER = "anon";
 
 export interface LocalInstall {
   appId: string;
@@ -392,10 +403,18 @@ export interface LocalInstall {
   installedAt: string;
 }
 
-export function readLocalInstalls(): LocalInstall[] {
+/** Storage owner for a user hash ("anon" when signed out or hash malformed). */
+export function localInstallsOwner(userHash: string | null | undefined): string {
+  return userHash && /^[a-f0-9]{64}$/.test(userHash) ? `u:${userHash}` : ANON_INSTALLS_OWNER;
+}
+
+function installsStorageKey(owner: string): string {
+  return owner === ANON_INSTALLS_OWNER ? LOCAL_INSTALLS_ANON_KEY : `${LOCAL_INSTALLS_KEY}:${owner}`;
+}
+
+function parseLocalInstalls(raw: string | null): LocalInstall[] {
+  if (!raw) return [];
   try {
-    const raw = window.localStorage.getItem(LOCAL_INSTALLS_KEY);
-    if (!raw) return [];
     const parsed = JSON.parse(raw) as unknown;
     if (!Array.isArray(parsed)) return [];
     return parsed.filter(
@@ -409,20 +428,75 @@ export function readLocalInstalls(): LocalInstall[] {
   }
 }
 
-export function writeLocalInstall(install: LocalInstall): void {
+export function readLocalInstallsFor(owner: string): LocalInstall[] {
   try {
-    const existing = readLocalInstalls().filter((entry) => entry.appId !== install.appId);
-    window.localStorage.setItem(LOCAL_INSTALLS_KEY, JSON.stringify([install, ...existing]));
+    const raw = window.localStorage.getItem(installsStorageKey(owner));
+    if (raw !== null) return parseLocalInstalls(raw);
+    // Legacy unpartitioned data counts as anonymous only — never assign
+    // it to a signed-in account on a shared browser.
+    if (owner === ANON_INSTALLS_OWNER) return parseLocalInstalls(window.localStorage.getItem(LOCAL_INSTALLS_KEY));
+    return [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeLocalInstallFor(owner: string, install: LocalInstall): void {
+  try {
+    const existing = readLocalInstallsFor(owner).filter((entry) => entry.appId !== install.appId);
+    window.localStorage.setItem(installsStorageKey(owner), JSON.stringify([install, ...existing]));
+    if (owner === ANON_INSTALLS_OWNER) window.localStorage.removeItem(LOCAL_INSTALLS_KEY);
   } catch {
     // Storage unavailable (private mode) — installs still work via OnePass consent.
   }
 }
 
-export function removeLocalInstall(appId: string): void {
+export function removeLocalInstallFor(owner: string, appId: string): void {
   try {
-    const existing = readLocalInstalls().filter((entry) => entry.appId !== appId);
-    window.localStorage.setItem(LOCAL_INSTALLS_KEY, JSON.stringify(existing));
+    const existing = readLocalInstallsFor(owner).filter((entry) => entry.appId !== appId);
+    window.localStorage.setItem(installsStorageKey(owner), JSON.stringify(existing));
+    if (owner === ANON_INSTALLS_OWNER) window.localStorage.removeItem(LOCAL_INSTALLS_KEY);
   } catch {
-    // Ignore — see writeLocalInstall.
+    // Ignore — see writeLocalInstallFor.
+  }
+}
+
+/** Erase one owner's device list (called when that owner's session ends). */
+export function clearLocalInstallsFor(owner: string): void {
+  try {
+    window.localStorage.removeItem(installsStorageKey(owner));
+    if (owner === ANON_INSTALLS_OWNER) window.localStorage.removeItem(LOCAL_INSTALLS_KEY);
+    window.dispatchEvent(new Event("ac:installed-changed"));
+  } catch {
+    // Ignore — storage unavailable.
+  }
+}
+
+/**
+ * Move this device's anonymous list into the account bucket on sign-in
+ * (connects made signed-out on this browser), then clear the anonymous
+ * bucket. Dedupes by app, keeping the newest timestamp.
+ */
+export function mergeAnonLocalInstallsIntoUser(userHash: string): void {
+  const owner = localInstallsOwner(userHash);
+  if (owner === ANON_INSTALLS_OWNER) return;
+  try {
+    const anon = readLocalInstallsFor(ANON_INSTALLS_OWNER);
+    if (anon.length === 0) {
+      window.localStorage.removeItem(LOCAL_INSTALLS_ANON_KEY);
+      window.localStorage.removeItem(LOCAL_INSTALLS_KEY);
+      return;
+    }
+    const byAppId = new Map<string, LocalInstall>();
+    for (const install of [...anon, ...readLocalInstallsFor(owner)]) {
+      const current = byAppId.get(install.appId);
+      if (!current || install.installedAt > current.installedAt) byAppId.set(install.appId, install);
+    }
+    window.localStorage.setItem(installsStorageKey(owner), JSON.stringify(Array.from(byAppId.values())));
+    window.localStorage.removeItem(LOCAL_INSTALLS_ANON_KEY);
+    window.localStorage.removeItem(LOCAL_INSTALLS_KEY);
+    window.dispatchEvent(new Event("ac:installed-changed"));
+  } catch {
+    // Ignore — storage unavailable; OnePass consent remains the record.
   }
 }

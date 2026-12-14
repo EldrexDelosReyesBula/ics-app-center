@@ -59,11 +59,16 @@ export default function ConnectedAppsPage() {
   const [error, setError] = React.useState<string | null>(null);
   const [confirmingId, setConfirmingId] = React.useState<string | null>(null);
   const [busyId, setBusyId] = React.useState<string | null>(null);
+  const userHashRef = React.useRef<string | null>(session.user?.userHash ?? null);
+  userHashRef.current = session.user?.userHash ?? null;
 
   const load = React.useCallback(async () => {
+    const hashAtStart = userHashRef.current;
     setError(null);
     try {
       const token = await currentAccessToken();
+      // Account changed (or ended) while waiting for a token: discard.
+      if (userHashRef.current !== hashAtStart) return;
       if (!token) {
         setError("Your OnePass session expired. Sign in again to see connected apps.");
         setItems([]);
@@ -75,19 +80,30 @@ export default function ConnectedAppsPage() {
       const body = (await response.json().catch(() => null)) as
         | { applications?: ConnectedSummary[]; message?: string }
         | null;
+      // Never render the previous account's authorizations under a new one.
+      if (userHashRef.current !== hashAtStart) return;
       if (!response.ok || !body?.applications) {
         throw new Error(body?.message ?? `Could not load connected apps (HTTP ${response.status}).`);
       }
       setItems(body.applications);
     } catch (loadError) {
+      if (userHashRef.current !== hashAtStart) return;
       setError(loadError instanceof Error ? loadError.message : "Could not load connected apps.");
       setItems([]);
     }
   }, []);
 
+  const userHash = session.user?.userHash ?? null;
   React.useEffect(() => {
-    if (session.status === "authenticated") void load();
-  }, [session.status, load]);
+    if (session.status === "authenticated" && userHash) {
+      void load();
+    } else {
+      // Identity ended or changed: drop the previous account's list now.
+      setItems(null);
+      setConfirmingId(null);
+      setBusyId(null);
+    }
+  }, [session.status, userHash, load]);
 
   const catalogByClientId = React.useMemo(
     () => new Map(store.apps.map((app) => [app.id, app])),
@@ -98,6 +114,7 @@ export default function ConnectedAppsPage() {
     const appId = item.client_id;
     if (!appId) return;
     setBusyId(appId);
+    const hashAtStart = userHashRef.current;
     try {
       const token = await currentAccessToken();
       const response = await fetch(`/api/onepass/connected/${encodeURIComponent(appId)}`, {
@@ -106,6 +123,7 @@ export default function ConnectedAppsPage() {
       });
       const body = (await response.json().catch(() => null)) as { message?: string } | null;
       if (!response.ok) throw new Error(body?.message ?? `Revoke failed (HTTP ${response.status}).`);
+      if (userHashRef.current !== hashAtStart) return;
       setItems((current) => (current ?? []).filter((entry) => entry.client_id !== appId));
       setConfirmingId(null);
       const catalogApp = catalogByClientId.get(appId);

@@ -12,9 +12,10 @@ The App Center is designed so that the things it must never hold — passwords, 
 | Reports | Firestore: `reports` | Create-only from browsers, strictly validated. Reporter = SHA-256 hash or null. |
 | Install records | Firestore: `installs` | Doc id = `{sha256(sub)}_{appId}`. Contents: hash, public app ID, timestamps. No PII. |
 | Webhook receipts | Firestore: `webhook_events` | Event name + app ID + timestamp + field names only. Bodies are never stored. |
-| App Center session tokens | Browser (SDK storage) | Used for sign-in/admin calls; revoked on sign-out. Never sent to Firestore. |
+| App Center session tokens | Browser memory only (SDK) | Used for sign-in/admin calls; revoked on sign-out. Never persisted to storage, never sent to Firestore. A reload re-derives the session from OnePass (silent probe) instead of stored tokens. |
 | Per-app Connect token | Browser memory, seconds | Exchanged once to confirm consent, then revoked immediately and discarded. |
-| Theme + signed-out connected list | Browser localStorage | This device only. Clear site data to erase. |
+| Theme + this-device connected list | Browser localStorage | This device only. The list is partitioned per account (keyed by hashed ID; signed-out connects use an anonymous bucket merged on next sign-in) and the account bucket is erased when that session ends. Clear site data to erase everything. |
+| Session markers (no identity data) | Browser localStorage | A returning-user boolean, a silent-probe timestamp/outcome, an explicit-sign-out flag, and a random per-session sync ID for cross-tab sign-out. No names, emails, subjects, or tokens. |
 
 ## Hashing, not holding
 
@@ -26,6 +27,15 @@ Whenever the store needs to remember *whose* record something is (installs, repo
 - State and PKCE verifiers are checked on exchange; authorization codes are single-use and exchanged immediately — including codes delivered by the embedded-consent postMessage bridge.
 - Admin operations verify the bearer token server-side against OnePass `/oauth/userinfo` and require the admin role (or a server-side hash allowlist) before any Admin SDK write.
 - Sign-out revokes the App Center token server-side. Revoking an app connection (in the Connected apps panel or OnePass) invalidates consent and tokens in OnePass immediately.
+
+## Session lifecycle: no auto-logout, but OnePass leads
+
+- **Sessions never end on a timer.** Access-token expiry is renewed silently with the rotating refresh token. Network failures, timeouts, rate limits, and OnePass 5xx responses are treated as "unknown — keep the session": the UI stays signed in, and privileged calls still fail closed because each one is re-verified server-side. A slow OnePass at load can delay the header, never fake a sign-out.
+- **The session ends only on positive OnePass evidence:** the token is revoked (userinfo 401 + refresh rejected — this is what sign-out-everywhere and connected-app sign-outs do), a `prompt=none` probe answers `login_required`, a probe answers with a different account, or the account is suspended. Ending also revokes the local token server-side where it is still valid, drops pending connect state, erases the old account's this-device list, and remounts account-keyed UI (review/report drafts, connected apps) so nothing crosses accounts.
+- **Checks run on return, not on a clock:** returning to the tab (focus / visible / browser-back-forward restore / back online, throttled to once a minute) plus one light token check every five minutes while the tab is visible. Nothing runs while the tab is hidden.
+- **Fresh loads:** same-site deployments restore in a hidden `prompt=none` frame. Cross-site production deployments use a single top-level `prompt=none` round-trip for returning-user browsers only (loop-guarded by a one-minute probe cooldown; first-time visitors are never redirected). Tokens are memory-only, so no refresh token ever sits in browser storage.
+- **Known cross-site limit:** detecting a *this-device* OnePass sign-out or account switch while a cross-site tab stays open needs OnePass web-session visibility that a cross-origin page cannot have (no OIDC `check_session_iframe` is published, and the Lax session cookie cannot enter a cross-site frame). Those endings are caught on the next fresh load; revoking sign-outs are caught by token validation anywhere. Closing this gap fully is a OnePass-side change (publish `check_session_iframe` / `end_session_endpoint`), tracked as a follow-up — the App Center degrades to "still signed in until reload", never to a wrong-account write, because server calls re-verify the token's owner on every request.
+- **Explicit App Center sign-out sticks:** it revokes the token everywhere in this browser (all tabs sync sign-out via a random session ID — no identity data) and suppresses silent restore until the user clicks Sign in again. OnePass-initiated endings do not set that suppression, so signing back in on OnePass resumes the session here on its own.
 
 ## Embedded consent security
 

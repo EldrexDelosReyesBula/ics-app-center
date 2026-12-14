@@ -6,15 +6,15 @@ import { AuthProvider } from "./auth-provider";
 import { ThemeProvider } from "./theme-provider";
 import { ToastProvider } from "./toast-provider";
 
-/** Client provider stack: theme → auth (OnePass SDK) → toasts → SWR defaults. */
+/** Client provider stack: theme → toasts → auth (OnePass SDK) → SWR defaults. Toasts sit outside auth so session endings can announce themselves. */
 export function Providers({ children }: { children: React.ReactNode }) {
   return (
     <ThemeProvider>
-      <AuthProvider>
-        <ToastProvider>
+      <ToastProvider>
+        <AuthProvider>
           <SWRConfig value={{ dedupingInterval: 60000, revalidateOnFocus: false }}>{children}</SWRConfig>
-        </ToastProvider>
-      </AuthProvider>
+        </AuthProvider>
+      </ToastProvider>
     </ThemeProvider>
   );
 }

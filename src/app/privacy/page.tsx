@@ -18,7 +18,7 @@ const collectedRows: [string, string, string][] = [
   [
     "Sign-in session (browser only)",
     "OnePass identity claims returned to your browser (name, email, role, subject ID) while you are signed in.",
-    "Held by the OnePass SDK in your browser session and shown to you in the header. Never written to Firestore. Revoked on sign-out.",
+    "Held by the OnePass SDK in browser memory only (never persisted to storage) and shown to you in the header. Never written to Firestore. Revoked on sign-out. The App Center re-checks its still-valid status against OnePass when you return to the tab: if you signed out on OnePass, switched accounts there, or OnePass revoked the session, this store signs out too — network problems alone never do.",
   ],
   [
     "Storefront curation",
@@ -47,15 +47,16 @@ const collectedRows: [string, string, string][] = [
   ],
   [
     "This-device preferences",
-    "Theme (light/dark) and a signed-out list of connected app IDs.",
-    "Kept in your browser’s local storage on this device only. Clear site data to erase.",
+    "Theme (light/dark) and a list of connected app IDs remembered on this device, kept separately for your account (keyed by a one-way hash) and for signed-out use.",
+    "Kept in your browser’s local storage on this device only. Your account’s list is erased from this browser when that session ends (sign-out or account change), so the next person on a shared device never sees it. Small session markers (a returning-user flag, probe timing, explicit-sign-out flag, random tab-sync ID — no identity data) are kept the same way. Clear site data to erase all of it.",
   ],
 ];
 
 const storageRows: [string, string][] = [
   ["Theme preference", "localStorage, this browser only"],
-  ["Connected list (signed out)", "localStorage, this browser only"],
-  ["OnePass SDK session + PKCE state/verifiers", "Browser session storage via the official SDK; cleared on sign-out"],
+  ["Connected list (per-account + signed-out buckets)", "localStorage, this browser only; account bucket erased when that session ends"],
+  ["Session markers (returning-user flag, probe timing, sign-out flag, tab-sync ID)", "localStorage, this browser only; no identity data, no tokens"],
+  ["OnePass SDK session + PKCE state/verifiers", "Browser memory via the official SDK (tokens never persisted); PKCE state in session storage; cleared on sign-out"],
   ["Hashed install record (signed in)", "Firestore installs collection — hash + app ID + timestamps only. Shown publicly only as an aggregated “N connected” count per app; individual records are never displayed."],
   ["Reviews & ratings (signed in)", "Firestore reviews collection — hash + app ID + rating + optional text. Shown publicly as anonymous reviews and averages; hashes never displayed."],
 ];
@@ -172,8 +173,9 @@ export default function PrivacyPage() {
             operational logs; bodies were never stored, so risk is limited to event/app IDs and timestamps.
           </p>
           <p>
-            <strong className="text-foreground">Browser storage:</strong> until you clear site data, sign out (session
-            storage), or the SDK state expires.
+            <strong className="text-foreground">Browser storage:</strong> theme and signed-out device lists until you
+            clear site data; your account’s device list until that session ends; sign-in tokens live in browser memory
+            only and are gone when the tab closes (a fresh load re-derives the session from OnePass silently).
           </p>
         </CardContent>
       </Card>
@@ -277,7 +279,7 @@ export default function PrivacyPage() {
           </p>
           <p>
             <strong className="text-foreground">This browser:</strong> clear site data/storage for this origin to erase
-            theme, session, and signed-out connected list locally.
+            theme, session markers, and device connected lists locally.
           </p>
         </CardContent>
       </Card>

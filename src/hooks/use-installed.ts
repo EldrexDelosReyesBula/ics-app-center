@@ -4,18 +4,22 @@ import * as React from "react";
 import { useSession } from "@/components/providers/auth-provider";
 import { useToast } from "@/components/providers/toast-provider";
 import {
+  ANON_INSTALLS_OWNER,
   fetchUserInstalls,
-  readLocalInstalls,
+  localInstallsOwner,
+  readLocalInstallsFor,
   recordInstall,
   removeInstallRecord,
-  removeLocalInstall,
-  writeLocalInstall,
+  removeLocalInstallFor,
+  writeLocalInstallFor,
   type LocalInstall,
 } from "@/lib/firestore";
 
 /**
  * Installed-apps state = union of:
- *  - this-device records (localStorage, always works), and
+ *  - this-device records (localStorage, partitioned per account — the
+ *    signed-in bucket is erased when that session ends, so a shared
+ *    browser never shows the previous person's list), and
  *  - Firestore records keyed by the signed-in user's hashed id.
  * OnePass consent itself remains the source of truth — the App Center only
  * remembers that connecting succeeded here.
@@ -26,14 +30,19 @@ export function useInstalled() {
   const [localInstalls, setLocalInstalls] = React.useState<LocalInstall[]>([]);
   const [remoteAppIds, setRemoteAppIds] = React.useState<Set<string>>(new Set());
 
+  const userHash = session.user?.userHash ?? null;
+  const owner = localInstallsOwner(userHash);
+  const ownerRef = React.useRef(owner);
+  ownerRef.current = owner;
+
   React.useEffect(() => {
-    setLocalInstalls(readLocalInstalls());
+    setLocalInstalls(readLocalInstallsFor(owner));
     // Embedded-connect success happens in a modal without navigation, so
     // other useInstalled instances (cards on the same page) re-read local
     // state when any instance records or forgets an install.
-    const resync = () => setLocalInstalls(readLocalInstalls());
+    const resync = () => setLocalInstalls(readLocalInstallsFor(ownerRef.current));
     const onStorage = (event: StorageEvent) => {
-      if (event.key === "ac:installed-apps") resync();
+      if (event.key?.startsWith("ac:installed-apps")) resync();
     };
     window.addEventListener("ac:installed-changed", resync);
     window.addEventListener("storage", onStorage);
@@ -41,9 +50,7 @@ export function useInstalled() {
       window.removeEventListener("ac:installed-changed", resync);
       window.removeEventListener("storage", onStorage);
     };
-  }, []);
-
-  const userHash = session.user?.userHash ?? null;
+  }, [owner]);
 
   React.useEffect(() => {
     if (!userHash) {
@@ -69,37 +76,43 @@ export function useInstalled() {
     return ids;
   }, [localInstalls, remoteAppIds]);
 
-  /** Remember a completed connect (called by /install/callback). */
+  /**
+   * Remember a completed connect. `forUserHash` attributes the record to
+   * the consenting account when it differs from the current App Center
+   * session (embedded consent while signed out of the App Center itself).
+   */
   const rememberInstall = React.useCallback(
-    (appId: string, appName: string) => {
-      writeLocalInstall({ appId, name: appName, installedAt: new Date().toISOString() });
-      setLocalInstalls(readLocalInstalls());
+    (appId: string, appName: string, forUserHash?: string) => {
+      const targetOwner = forUserHash ? localInstallsOwner(forUserHash) : ownerRef.current;
+      writeLocalInstallFor(targetOwner, { appId, name: appName, installedAt: new Date().toISOString() });
+      if (targetOwner === ownerRef.current) setLocalInstalls(readLocalInstallsFor(targetOwner));
       window.dispatchEvent(new Event("ac:installed-changed"));
-      if (userHash) {
-        void recordInstall(userHash, appId).catch(() => {
+      if (targetOwner !== ANON_INSTALLS_OWNER) {
+        void recordInstall(targetOwner.slice(2), appId).catch(() => {
           // Device record kept; sync can happen next visit.
         });
       }
     },
-    [userHash],
+    [],
   );
 
   const forgetInstall = React.useCallback(
     async (appId: string, appName: string) => {
-      removeLocalInstall(appId);
-      setLocalInstalls(readLocalInstalls());
+      const currentOwner = ownerRef.current;
+      removeLocalInstallFor(currentOwner, appId);
+      setLocalInstalls(readLocalInstallsFor(currentOwner));
       window.dispatchEvent(new Event("ac:installed-changed"));
       setRemoteAppIds((current) => {
         const next = new Set(current);
         next.delete(appId);
         return next;
       });
-      if (userHash) {
-        await removeInstallRecord(userHash, appId).catch(() => undefined);
+      if (currentOwner !== ANON_INSTALLS_OWNER) {
+        await removeInstallRecord(currentOwner.slice(2), appId).catch(() => undefined);
       }
       toast(`Removed ${appName} from this device list. OnePass consent is unchanged — revoke it in OnePass Connected Apps if needed.`, "info");
     },
-    [toast, userHash],
+    [toast],
   );
 
   return { installedIds, localInstalls, rememberInstall, forgetInstall };

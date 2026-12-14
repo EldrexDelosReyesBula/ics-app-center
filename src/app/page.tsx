@@ -353,42 +353,52 @@ export default function HomePage() {
               Ranked by member ratings, then connections. Tap a rank to preview it in Featured, or open its listing.
             </p>
           </div>
-          <ol className="divide-y overflow-hidden rounded-xl border bg-card shadow-sm">
+          {/* One column on phones, two chart columns on desktop — rows stay
+              readable instead of stretching full-container wide. */}
+          <ol className="grid grid-cols-1 gap-2.5 sm:gap-3 lg:grid-cols-2">
             {topApps.map((app, index) => (
-              <li key={app.id} className="flex min-w-0 items-center gap-3 p-3.5 transition-colors hover:bg-accent/40 sm:gap-4 sm:px-5">
+              <li
+                key={app.id}
+                className="flex min-w-0 items-center gap-2.5 rounded-xl border bg-card p-3 shadow-sm transition-colors hover:bg-accent/40 sm:gap-3.5 sm:p-4"
+              >
                 <span
                   aria-hidden="true"
                   className={cn(
-                    "w-7 shrink-0 text-center font-display text-xl font-bold tabular-nums",
+                    "w-6 shrink-0 text-center font-display text-lg font-bold tabular-nums sm:w-8 sm:text-xl",
                     index === 0 ? "text-[#b8912a] dark:text-gold" : "text-muted-foreground",
                   )}
                 >
                   {index + 1}
                 </span>
-                <BadgedAppLogo app={app} className="size-11" />
+                <span className="shrink-0 self-center">
+                  <BadgedAppLogo app={app} className="size-10 sm:size-12" />
+                </span>
                 <div className="min-w-0 flex-1">
                   <Link
                     href={`/apps/${encodeURIComponent(app.id)}`}
-                    className="block truncate font-display text-[15px] font-semibold leading-tight underline-offset-4 hover:text-primary hover:underline"
+                    className="block truncate font-display text-[15px] font-semibold leading-snug underline-offset-4 hover:text-primary hover:underline"
                     aria-label={`Rank ${index + 1}: ${app.name} details`}
                   >
                     {app.name}
                   </Link>
-                  <p className="truncate text-[13px] text-muted-foreground">
+                  <p className="truncate text-[13px] leading-snug text-muted-foreground">
                     {app.developer.name ?? "ICS developer"}
                     {app.storeCategoryName ? ` · ${app.storeCategoryName}` : ""}
                   </p>
-                  <span className="mt-0.5 flex flex-wrap items-center gap-x-2.5 gap-y-0.5">
+                  {/* Single-line meta: rating + connections never wrap into
+                      staggered lines on narrow screens. */}
+                  <span className="mt-1 flex min-w-0 flex-nowrap items-center gap-1.5 overflow-hidden sm:gap-2">
                     {reviewStats[app.id] && reviewStats[app.id].count > 0 ? (
-                      <>
-                        <Stars value={reviewStats[app.id].average} size={13} />
+                      <span className="shrink-0">
                         <RatingSummary stats={reviewStats[app.id]} />
-                      </>
+                      </span>
                     ) : null}
-                    <ConnectCount count={connectCounts[app.id]} className="text-xs" />
+                    <ConnectCount count={connectCounts[app.id]} className="shrink-0 whitespace-nowrap text-xs" />
                   </span>
                 </div>
-                <InstallButton app={app} installed={installedIds.has(app.id)} compact />
+                <span className="shrink-0">
+                  <InstallButton app={app} installed={installedIds.has(app.id)} compact />
+                </span>
               </li>
             ))}
           </ol>

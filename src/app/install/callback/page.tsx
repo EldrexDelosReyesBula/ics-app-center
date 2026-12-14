@@ -13,7 +13,7 @@ import {
   describeAuthError,
   readPendingInstall,
 } from "@/lib/onepass-client";
-import { recordInstall, writeLocalInstall } from "@/lib/firestore";
+import { localInstallsOwner, recordInstall, writeLocalInstallFor } from "@/lib/firestore";
 import { sha256Hex } from "@/lib/utils";
 
 /**
@@ -54,11 +54,14 @@ export default function InstallCallbackPage() {
       try {
         const completed = await completeAppConnect();
         const userHash = await sha256Hex(completed.user.sub);
-        writeLocalInstall({
+        // Record under the consenting account's device bucket — never a
+        // shared bucket the next person on this browser would inherit.
+        writeLocalInstallFor(localInstallsOwner(userHash), {
           appId: completed.appId,
           name: completed.appName,
           installedAt: new Date().toISOString(),
         });
+        window.dispatchEvent(new Event("ac:installed-changed"));
         await recordInstall(userHash, completed.appId).catch(() => {
           // Device record already saved; Firestore sync is best-effort here.
         });

@@ -48,7 +48,9 @@ Reports store app ID, reason, details, and timestamps. When signed in, attributi
 
 ## Silent sign-in didn't restore my session. Is something broken?
 
-Usually not. Cross-site deployments cannot send the Lax session cookie into the silent iframe, so the store correctly falls back to the normal Sign in with OnePass button. Same-site deployments (your domain + OnePass subdomain) restore silently.
+Usually not. On same-site deployments (your domain + OnePass subdomain) the session restores silently in a hidden frame. On cross-site production deployments, returning users get one brief prompt=none round-trip to OnePass on a fresh load instead — no screen to click, and never more than once a minute. First-time visitors are never bounced; they just see the normal Sign in with OnePass button.
+
+Sessions also never expire on their own here: no timer, token expiry, or network hiccup signs you out. If you sign out on OnePass or switch accounts there, this store follows on your next return to the tab (or within about five minutes while the tab is open) — revoking sign-outs are detected everywhere; a this-device sign-out is detected immediately on same-site deployments and on the next fresh load cross-site. Signing out of the App Center itself stays signed out in this browser until you click Sign in again.
 
 ## Who runs this store?
 

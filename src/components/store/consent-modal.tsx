@@ -20,6 +20,7 @@ import {
   startAppConnect,
 } from "@/lib/onepass-client";
 import { onepassBaseUrl } from "@/lib/env";
+import { sha256Hex } from "@/lib/utils";
 import { BadgedAppLogo } from "./app-logo";
 import type { EnrichedApp } from "@/lib/types";
 
@@ -137,8 +138,10 @@ export function ConsentModal({
       exchangingRef.current = true;
       setPhase("exchanging");
       void exchangeEmbedCode(data.code)
-        .then((completed) => {
-          rememberInstall(completed.appId, completed.appName);
+        .then(async (completed) => {
+          // Attribute to the consenting account, which may differ from
+          // the current App Center session (or exist while signed out here).
+          rememberInstall(completed.appId, completed.appName, await sha256Hex(completed.user.sub));
           toast(`${completed.appName} is connected.`);
           onOpenChange(false);
         })

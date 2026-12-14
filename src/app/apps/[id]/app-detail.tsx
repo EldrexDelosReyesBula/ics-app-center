@@ -198,7 +198,8 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
                     Open app site
                   </Button>
                 ) : null}
-                <ReportDialog app={app} />
+                {/* Keyed by account: an identity change remounts with a clean draft */}
+                <ReportDialog key={`report:${session.user?.userHash ?? "anon"}`} app={app} />
                 {installed ? (
                   <Button
                     type="button"
@@ -293,7 +294,8 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
             ) : null}
           </Card>
 
-          <ReviewsSection app={app} />
+          {/* Keyed by account: drafts/prefills never cross an account switch */}
+          <ReviewsSection key={`reviews:${session.user?.userHash ?? "anon"}`} app={app} />
 
           {similar.length > 0 ? (
             <section aria-labelledby="similar-heading" className="space-y-3">

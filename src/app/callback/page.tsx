@@ -8,9 +8,14 @@ import { Icon } from "@/components/lyra/icon";
 import { useSession } from "@/components/providers/auth-provider";
 import {
   OnePassAuthorizationError,
+  clearAuthProbe,
   describeAuthError,
   getAppCenterClient,
+  markWasAuthenticated,
+  readAuthProbe,
   readReturnTo,
+  recordAuthProbe,
+  type AuthProbeOutcome,
 } from "@/lib/onepass-client";
 
 /**
@@ -18,6 +23,11 @@ import {
  * Exchanges the authorization code via the members SDK (PKCE + state are
  * verified by the SDK), then returns to the page the user came from.
  * Errors render a plain recovery card — never a raw SDK exception.
+ *
+ * One exception: landings from the silent top-level probe (fresh-load
+ * session restore) are not user mistakes, so their outcomes return to
+ * the page silently and are recorded for AuthProvider instead of
+ * showing an error card.
  */
 export default function CallbackPage() {
   const router = useRouter();
@@ -30,8 +40,19 @@ export default function CallbackPage() {
     if (started.current) return;
     started.current = true;
 
+    const probe = readAuthProbe();
+    const probeOriginated = probe?.outcome === "attempted";
+    const landSilently = (outcome: AuthProbeOutcome) => {
+      recordAuthProbe(outcome);
+      router.replace(readReturnTo());
+    };
+
     const urlError = new URLSearchParams(window.location.search).get("error");
     if (urlError) {
+      if (probeOriginated) {
+        landSilently(urlError === "login_required" ? "login_required" : urlError === "consent_required" ? "consent_required" : "error");
+        return;
+      }
       setErrorCode(urlError);
       return;
     }
@@ -46,9 +67,17 @@ export default function CallbackPage() {
     client
       .handleCallback()
       .then(() => {
+        markWasAuthenticated();
+        clearAuthProbe();
         router.replace(readReturnTo());
       })
       .catch((error: unknown) => {
+        if (probeOriginated) {
+          // Silent restore failed mid-exchange (e.g. OnePass waking up):
+          // land back signed-out with a cooldown instead of an error card.
+          landSilently("error");
+          return;
+        }
         if (error instanceof OnePassAuthorizationError) {
           setErrorCode(error.code);
           setErrorMessage(error.message);

@@ -79,6 +79,8 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
   const session = useSession();
   const { toast } = useToast();
   const userHash = session.user?.userHash ?? null;
+  const userHashRef = React.useRef(userHash);
+  userHashRef.current = userHash;
   const reviews = useAppReviews(app.id, userHash);
   const [showAll, setShowAll] = React.useState(false);
   const [rating, setRating] = React.useState(0);
@@ -115,9 +117,12 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
       toast("Pick a star rating first.", "error");
       return;
     }
+    // Capture the author at submit time: the write stays attributed to
+    // them even if the OnePass account changes while it is in flight.
+    const hashAtSubmit = userHash;
     setSubmitting(true);
     try {
-      await submitReview(userHash, app.id, {
+      await submitReview(hashAtSubmit, app.id, {
         rating,
         body,
         // Only with consent already granted via OnePass profile scopes AND
@@ -126,9 +131,11 @@ export function ReviewsSection({ app }: { app: EnrichedApp }) {
           ? { displayName: session.user?.name ?? null, pictureUrl: session.user?.picture ?? null }
           : null,
       });
+      if (userHashRef.current !== hashAtSubmit) return;
       toast(mine ? "Your review was updated." : "Thanks — your review was saved.");
-      prefilledFor.current = `${app.id}:${userHash}`;
+      prefilledFor.current = `${app.id}:${hashAtSubmit}`;
     } catch (error) {
+      if (userHashRef.current !== hashAtSubmit) return;
       toast(error instanceof Error ? error.message : "Could not save your review.", "error");
     } finally {
       setSubmitting(false);
