@@ -1,6 +1,14 @@
 # Firebase App Hosting config for the ICS App Center.
 # Docs: https://firebase.google.com/docs/app-hosting
 # Alternative: deploy on Vercel (zero config needed — see vercel.json).
+#
+# Public NEXT_PUBLIC_* values below are identifiers, not secrets (they ship
+# in every page load). Server-only secrets must NEVER be committed here:
+# bind them from Google Secret Manager in the Firebase console, e.g.:
+# - variable: FIREBASE_SERVICE_ACCOUNT_JSON
+#   secret: firebase_service_account_json
+# - variable: APP_CENTER_WEBHOOK_SECRET
+#   secret: app_center_webhook_secret
 runConfig:
   minInstances: 0
   maxInstances: 10
@@ -8,14 +16,30 @@ runConfig:
   memoryMiB: 512
 
 env:
+  # OnePass
   - variable: NEXT_PUBLIC_ONEPASS_BASE_URL
     value: https://onepass-gdbe.onrender.com
+  - variable: ONEPASS_API_BASE_URL
+    value: https://onepass-gdbe.onrender.com
+  - variable: NEXT_PUBLIC_ONEPASS_CLIENT_ID
+    value: op_live_client_admfrs64ir
   - variable: NEXT_PUBLIC_ONEPASS_SCOPES
     value: openid profile email
+  - variable: NEXT_PUBLIC_SITE_URL
+    value: https://icsapp-center.web.app
+  # Firebase web config (project eldrex-9ab27 — public identifiers;
+  # protect with firestore.rules + API-key HTTP-referrer restrictions)
+  - variable: NEXT_PUBLIC_FIREBASE_API_KEY
+    value: AIzaSyB02SYaHBI-6wucAn_Ub56dhSfM-t1mZ2I
+  - variable: NEXT_PUBLIC_FIREBASE_AUTH_DOMAIN
+    value: eldrex-9ab27.firebaseapp.com
   - variable: NEXT_PUBLIC_FIREBASE_PROJECT_ID
     value: eldrex-9ab27
-  # NEXT_PUBLIC_FIREBASE_* web config values and the server-only
-  # FIREBASE_SERVICE_ACCOUNT_JSON / APP_CENTER_WEBHOOK_SECRET should be
-  # bound from Google Secret Manager in the Firebase console, e.g.:
-  # - variable: FIREBASE_SERVICE_ACCOUNT_JSON
-  #   secret: firebase_service_account_json
+  - variable: NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET
+    value: eldrex-9ab27.firebasestorage.app
+  - variable: NEXT_PUBLIC_FIREBASE_MESSAGING_SENDER_ID
+    value: 266494293932
+  - variable: NEXT_PUBLIC_FIREBASE_APP_ID
+    value: 1:266494293932:web:0852b28b67a75df8ce6c09
+  - variable: NEXT_PUBLIC_FIREBASE_MEASUREMENT_ID
+    value: G-790J74SXH2
