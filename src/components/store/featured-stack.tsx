@@ -79,7 +79,7 @@ export function FeaturedStack({
         {/* Stacked sheets behind the hero surface (CardShell effect). */}
         <div aria-hidden="true" className="absolute inset-0 translate-y-2 rotate-[0.6deg] rounded-xl bg-primary/25" />
         <div aria-hidden="true" className="absolute inset-0 translate-y-1 -rotate-[0.4deg] rounded-xl bg-zinc-200 dark:bg-zinc-800/80" />
-        <article className="relative h-full overflow-hidden rounded-xl border border-zinc-200 bg-white p-6 text-zinc-950 shadow-xl transition-transform duration-500 ease-spring hover:-translate-y-1 dark:border-zinc-700/60 dark:bg-zinc-950 dark:text-zinc-50 sm:p-8">
+        <article className="relative h-full overflow-hidden rounded-xl border-2 border-primary/35 bg-white p-6 text-zinc-950 shadow-xl ring-1 ring-primary/10 transition-transform duration-500 ease-spring hover:-translate-y-1 dark:border-primary/45 dark:bg-zinc-950 dark:text-zinc-50 sm:p-8">
           <div
             aria-hidden="true"
             className="pointer-events-none absolute -right-24 -top-24 size-64 animate-float rounded-full bg-primary/15 blur-3xl dark:bg-primary/40"
@@ -151,7 +151,7 @@ export function FeaturedStack({
             <li key={app.id}>
               <article
                 onClick={() => setActiveIndex(index)}
-                className="lift flex min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border bg-card p-4 shadow-sm hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md sm:gap-4"
+                className="lift flex min-w-0 cursor-pointer items-center gap-3 overflow-hidden rounded-xl border border-primary/20 bg-card p-4 shadow-sm hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md sm:gap-4"
                 title={`Show ${app.name} in the featured spot`}
               >
                 <BadgedAppLogo app={app} className="size-12" />

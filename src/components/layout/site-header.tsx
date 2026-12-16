@@ -169,21 +169,26 @@ function AccountArea() {
 
   if (!session.signInConfigured) {
     return (
-      <Button type="button" variant="outline" disabled aria-disabled="true">
+      <Button type="button" variant="outline" disabled aria-disabled="true" className="shrink-0 px-3 sm:px-4">
         <Icon name="signIn" size={16} />
-        Sign in with OnePass
+        <span className="hidden sm:inline">Sign in with OnePass</span>
+        <span className="sm:hidden">Sign in</span>
       </Button>
     );
   }
+
+  const signInLabel = session.consentRequired ? "Continue sign-in" : "Sign in with OnePass";
 
   return (
     <Button
       type="button"
       onClick={() => void session.signIn().catch(() => undefined)}
-      aria-label="Sign in with OnePass"
+      aria-label={signInLabel}
+      className="shrink-0 px-3 sm:px-4"
     >
       <Icon name="signIn" size={18} />
-      {session.consentRequired ? "Continue sign-in" : "Sign in with OnePass"}
+      <span className="hidden sm:inline">{signInLabel}</span>
+      <span className="sm:hidden">{session.consentRequired ? "Continue" : "Sign in"}</span>
     </Button>
   );
 }
@@ -196,6 +201,7 @@ export function SiteHeader() {
   const links = [
     { href: "/", label: "Home", icon: "home" as const, active: pathname === "/", external: false },
     { href: "/docs", label: "Docs", icon: "book" as const, active: pathname.startsWith("/docs"), external: false },
+    { href: "/developer", label: "Developers", icon: "hammer" as const, active: pathname.startsWith("/developer"), external: false },
     ...(isAdmin ? [{ href: "/admin", label: "Admin", icon: "shield" as const, active: pathname.startsWith("/admin"), external: false }] : []),
   ];
   const connectedAppsLink = {
@@ -207,18 +213,18 @@ export function SiteHeader() {
   return (
     <>
     <header className="glass-refract sticky top-0 z-40 border-b border-border/70 bg-background/80 shadow-[inset_0_1px_0_0_rgb(255_255_255/0.35)] dark:shadow-[inset_0_1px_0_0_rgb(255_255_255/0.07)]">
-      <div className="container flex h-16 items-center gap-3">
-        <Link href="/" className="flex items-center gap-2.5 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring" aria-label="ICS App Center home">
+      <div className="container flex h-16 items-center gap-2 sm:gap-3">
+        <Link href="/" className="flex min-w-0 items-center gap-2 rounded-xl focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring sm:gap-2.5" aria-label="ICS App Center home">
           <Image
             src="/logo.png"
             alt=""
             width={850}
             height={631}
             priority
-            className="h-10 w-auto shrink-0 object-contain"
+            className="h-9 w-auto shrink-0 object-contain sm:h-10"
           />
-          <span className="leading-tight">
-            <span className="block font-display text-[17px] font-bold tracking-tight">ICS App Center</span>
+          <span className="min-w-0 leading-tight">
+            <span className="block truncate font-display text-[15px] font-bold tracking-tight sm:text-[17px]">ICS App Center</span>
             <span className="hidden text-[11px] font-medium uppercase tracking-wide text-muted-foreground sm:block">OnePass ecosystem</span>
           </span>
         </Link>
@@ -247,7 +253,7 @@ export function SiteHeader() {
           </Link>
         </nav>
 
-        <div className="ml-auto flex items-center gap-1.5 sm:gap-2">
+        <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
           <ThemeToggle />
           <AccountArea />
         </div>

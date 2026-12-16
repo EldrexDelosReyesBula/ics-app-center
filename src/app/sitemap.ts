@@ -10,6 +10,8 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const now = new Date();
   const staticRoutes: MetadataRoute.Sitemap = [
     { url: `${base}/`, lastModified: now, changeFrequency: "daily", priority: 1 },
+    { url: `${base}/onepass`, lastModified: now, changeFrequency: "monthly", priority: 0.7 },
+    { url: `${base}/developer`, lastModified: now, changeFrequency: "monthly", priority: 0.6 },
     { url: `${base}/docs`, lastModified: now, changeFrequency: "weekly", priority: 0.6 },
     { url: `${base}/privacy`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },
     { url: `${base}/terms`, lastModified: now, changeFrequency: "monthly", priority: 0.4 },

@@ -21,7 +21,6 @@ import {
 } from "@/lib/onepass-client";
 import { onepassBaseUrl } from "@/lib/env";
 import { sha256Hex } from "@/lib/utils";
-import { BadgedAppLogo } from "./app-logo";
 import type { EnrichedApp } from "@/lib/types";
 
 /**
@@ -167,23 +166,24 @@ export function ConsentModal({
   }
 
   const sheetClasses =
-    "flex max-h-[94dvh] flex-col overflow-hidden p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:h-[94dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:animate-sheet-pop sm:max-w-xl sm:rounded-xl";
+    "flex max-h-[94dvh] flex-col gap-0 overflow-hidden p-0 max-sm:inset-x-0 max-sm:bottom-0 max-sm:top-auto max-sm:left-0 max-sm:right-0 max-sm:h-[94dvh] max-sm:w-full max-sm:max-w-none max-sm:translate-x-0 max-sm:translate-y-0 max-sm:rounded-b-none max-sm:rounded-t-3xl max-sm:animate-sheet-pop sm:max-w-xl sm:rounded-xl";
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent className={sheetClasses} aria-describedby="consent-modal-desc">
-        <div className="flex shrink-0 items-center gap-3 border-b p-5 pb-4 max-sm:pt-6">
-          <BadgedAppLogo app={app} className="size-11" />
-          <div className="min-w-0">
-            <DialogTitle className="truncate text-base">Connect {app.name}</DialogTitle>
-            <DialogDescription id="consent-modal-desc" className="text-[13px] leading-snug">
-              Review and approve access on OnePass — you stay in the App Center.
-            </DialogDescription>
-          </div>
-        </div>
+        {/* OnePass's embedded card introduces the app itself (icon, name,
+            "continue to…"), so this dialog has no visual header of its own.
+            The title/description stay for screen readers and the dialog's
+            accessible name. */}
+        <DialogHeader className="sr-only">
+          <DialogTitle>Connect {app.name}</DialogTitle>
+          <DialogDescription id="consent-modal-desc">
+            Review and approve access on OnePass — you stay in the App Center.
+          </DialogDescription>
+        </DialogHeader>
 
         {phase === "denied" ? (
-          <div className="space-y-2 p-5" role="status">
+          <div className="space-y-2 px-5 pb-5 pt-14" role="status">
             <p className="flex items-center gap-2 text-sm font-medium">
               <Icon name="warning" size={18} className="text-amber-600 dark:text-amber-400" />
               Consent denied
@@ -193,7 +193,7 @@ export function ConsentModal({
             </p>
           </div>
         ) : phase === "error" ? (
-          <div className="space-y-2 p-5" role="alert">
+          <div className="space-y-2 px-5 pb-5 pt-14" role="alert">
             <p className="flex items-center gap-2 text-sm font-medium">
               <Icon name="warning" size={18} className="text-destructive" />
               Connection didn’t finish
@@ -201,17 +201,17 @@ export function ConsentModal({
             <p className="text-sm text-muted-foreground">{errorMessage ?? "Something went wrong. Use the full-page consent below."}</p>
           </div>
         ) : (
-          <div className="relative flex min-h-0 flex-1 flex-col bg-muted/30">
+          <div className="relative flex min-h-0 flex-1 flex-col bg-muted/30 p-2 pt-12 sm:p-3 sm:pt-12">
             {embedUrl ? (
               <iframe
                 key={`${embedUrl}#${embedAttempt}`}
                 title={`OnePass consent for ${app.name}`}
                 src={embedUrl}
                 sandbox="allow-scripts allow-forms allow-same-origin allow-popups allow-top-navigation-by-user-activation"
-                className="block h-[min(560px,58dvh)] w-full flex-1 border-0 bg-background max-sm:h-full max-sm:min-h-[280px] sm:flex-none"
+                className="block h-[min(560px,58dvh)] w-full flex-1 rounded-xl border border-border/60 bg-background max-sm:h-full max-sm:min-h-[280px] sm:flex-none"
               />
             ) : (
-              <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center gap-3 text-sm text-muted-foreground" aria-live="polite">
+              <div className="flex min-h-[280px] flex-1 flex-col items-center justify-center gap-3 rounded-xl bg-background text-sm text-muted-foreground" aria-live="polite">
                 <Icon name="refresh" size={24} className="animate-spin text-primary" />
                 Opening OnePass consent…
               </div>
@@ -255,7 +255,7 @@ export function ConsentModal({
               </div>
             ) : null}
             {phase === "exchanging" ? (
-              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 bg-background/85 text-sm font-medium backdrop-blur-sm" role="status">
+              <div className="absolute inset-0 z-10 flex flex-col items-center justify-center gap-2 bg-background/85 text-sm font-medium backdrop-blur-sm" role="status">
                 <Icon name="refresh" size={24} className="animate-spin text-primary" />
                 Finishing your connection…
               </div>
@@ -263,23 +263,25 @@ export function ConsentModal({
           </div>
         )}
 
-        <div className="flex shrink-0 flex-wrap items-center gap-2 border-t p-4 pb-[max(1rem,env(safe-area-inset-bottom))]">
-          <p className="min-w-0 flex-1 text-xs text-muted-foreground">
-            {app.scopes.length} permission{app.scopes.length === 1 ? "" : "s"} · decided on OnePass · token revoked after connecting
+        <div className="flex shrink-0 flex-col gap-2 border-t bg-background px-3 py-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:flex-row sm:flex-wrap sm:items-center sm:gap-2 sm:px-4">
+          <p className="text-[11px] leading-snug text-muted-foreground sm:min-w-0 sm:flex-1 sm:text-xs">
+            {app.scopes.length} permission{app.scopes.length === 1 ? "" : "s"} · approved on OnePass
           </p>
-          <Button
-            type="button"
-            variant={showFallback || phase === "denied" || phase === "error" ? "outline" : "ghost"}
-            size="sm"
-            onClick={() => void openFullPage()}
-            title="Open the OnePass consent screen full-page (use this if the frame above stays blank)"
-          >
-            <Icon name="external" size={15} />
-            Full-page consent
-          </Button>
-          <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
-            Cancel
-          </Button>
+          <div className="flex items-center justify-end gap-2">
+            <Button
+              type="button"
+              variant={showFallback || phase === "denied" || phase === "error" ? "outline" : "ghost"}
+              size="sm"
+              onClick={() => void openFullPage()}
+              title="Open the OnePass consent screen full-page (use this if the frame above stays blank)"
+            >
+              <Icon name="external" size={15} />
+              Full-page consent
+            </Button>
+            <Button type="button" variant="ghost" size="sm" onClick={() => onOpenChange(false)}>
+              Cancel
+            </Button>
+          </div>
         </div>
       </DialogContent>
     </Dialog>

@@ -4,13 +4,16 @@ import type {
   FeaturedEntry,
   PublicApp,
   StoreCategory,
+  StoreListing,
   Visibility,
 } from "./types";
+import { isSafeHttpsUrl } from "./utils";
 
 /**
  * Pure store logic: merge the live OnePass catalog with Firestore curation
- * (categories, featured pins, overrides) and apply visibility rules.
- * Kept framework-free so it can be unit-tested without React or Firebase.
+ * (categories, featured pins, overrides, developer listings) and apply
+ * visibility rules. Kept framework-free so it can be unit-tested without
+ * React or Firebase.
  */
 
 const VISIBILITIES: Visibility[] = ["all", "member_only", "admin_only"];
@@ -24,18 +27,25 @@ export function enrichApps(
   categories: StoreCategory[],
   featured: FeaturedEntry[],
   overrides: AppOverride[],
+  listings: StoreListing[] = [],
 ): EnrichedApp[] {
   const categoryBySlug = new Map(categories.map((category) => [category.slug, category]));
   const featuredByAppId = new Map(featured.map((entry) => [entry.appId, entry]));
   const overrideByAppId = new Map(overrides.map((entry) => [entry.appId, entry]));
+  const listingByAppId = new Map(listings.map((entry) => [entry.appId, entry]));
 
   return apps.map((app) => {
     const override = overrideByAppId.get(app.id);
+    const listing = listingByAppId.get(app.id);
     const categorySlug = override?.categorySlug ?? null;
     const category = categorySlug ? categoryBySlug.get(categorySlug) : undefined;
     const featuredEntry = featuredByAppId.get(app.id);
+    const logoOverride = listing?.logoOverrideUrl;
     return {
       ...app,
+      // A developer's App Center logo override replaces the base OAuth logo
+      // for storefront display only; OnePass keeps the original.
+      logo_url: isSafeHttpsUrl(logoOverride) ? logoOverride : app.logo_url,
       visibility: asVisibility(app.visibility),
       storeCategorySlug: categorySlug,
       storeCategoryName: category?.name ?? null,
@@ -46,6 +56,9 @@ export function enrichApps(
       featured: Boolean(featuredEntry),
       featuredOrder: featuredEntry?.sortOrder ?? Number.MAX_SAFE_INTEGER,
       hiddenInStore: override?.hidden === true,
+      storeAboutMarkdown: listing?.aboutMarkdown ?? null,
+      storeScreenshots: listing?.screenshots ?? [],
+      storeIsClaimed: listing?.isClaimed === true,
     };
   });
 }

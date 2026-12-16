@@ -32,3 +32,22 @@ export const webhookSecret = clean(process.env.APP_CENTER_WEBHOOK_SECRET);
 
 export const firebaseServiceAccountJson = clean(process.env.FIREBASE_SERVICE_ACCOUNT_JSON);
 export const firebaseServiceAccountPath = clean(process.env.FIREBASE_SERVICE_ACCOUNT_PATH);
+
+/**
+ * Firebase Storage bucket used for App Center listing media (screenshots).
+ * Falls back to the browser-visible bucket id — it is not a secret.
+ */
+export const storageBucketServer = clean(
+  process.env.FIREBASE_STORAGE_BUCKET || process.env.NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET,
+);
+
+/**
+ * Optional Neocities CDN for listing screenshots. When API key + site are
+ * present the processed WebP is uploaded there (the App Center's dedicated
+ * site, separate from the OnePass CDN). Otherwise media stays in Firebase
+ * Storage and is streamed through /api/media/listing/*.
+ */
+export const neocitiesApiKey = clean(process.env.NEOCITIES_API_KEY);
+export const neocitiesSite = clean(process.env.NEOCITIES_SITE);
+export const neocitiesPathPrefix = clean(process.env.NEOCITIES_PATH_PREFIX, "appcenter/screenshots");
+export const neocitiesEnabled = neocitiesApiKey !== "" && neocitiesSite !== "";

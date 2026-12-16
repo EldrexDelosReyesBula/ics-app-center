@@ -15,6 +15,8 @@ import { useInstalled } from "@/hooks/use-installed";
 import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
+import { useRecordRankSnapshot } from "@/hooks/use-rank-snapshot";
+import { previousRankOf, rankApps, rankOfApp } from "@/lib/ranking";
 import { AppCard } from "@/components/store/app-card";
 import { BadgedAppLogo } from "@/components/store/app-logo";
 import { CapabilityBadges, TrustBadgeChipButton, VisibilityBadge } from "@/components/store/badges";
@@ -23,6 +25,10 @@ import { EmptyState } from "@/components/store/empty-state";
 import { InstallButton } from "@/components/store/install-button";
 import { ReportDialog } from "@/components/store/report-dialog";
 import { ScopeList } from "@/components/store/scope-list";
+import { OnepassPrivacyNotice } from "@/components/store/privacy-notice";
+import { ScreenshotGallery } from "@/components/store/screenshots";
+import { ListingAbout } from "@/components/store/listing-about";
+import { ListingAnalytics } from "@/components/store/listing-analytics";
 import { onepassBaseUrl } from "@/lib/env";
 import { enrichApps, isAdminSystemApp, visibilityLabel } from "@/lib/store";
 import { cn, formatDate, initials, isSafeHttpUrl } from "@/lib/utils";
@@ -76,6 +82,17 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
     if (window.matchMedia("(max-width: 639px)").matches) setPermissionsOpen(false);
   }, []);
   const connectCount = connectCounts[app.id] ?? 0;
+
+  // Chart ranks (same ordering as the home Top Apps chart). Previous =
+  // most recent pre-today snapshot stored on this device.
+  const rankedApps = React.useMemo(
+    () => rankApps(store.visibleApps, reviewStats, connectCounts),
+    [store.visibleApps, reviewStats, connectCounts],
+  );
+  useRecordRankSnapshot(rankedApps, !store.isLoading && store.visibleApps.length > 0);
+  const currentRank = rankOfApp(rankedApps, app.id);
+  const previous = React.useMemo(() => previousRankOf(app.id), [app.id]);
+  const rankDelta = previous.kind === "rank" && currentRank !== null ? previous.rank - currentRank : null;
   const connectedToastShown = React.useRef(false);
 
   React.useEffect(() => {
@@ -229,6 +246,10 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
         </CardContent>
       </Card>
 
+      {app.storeScreenshots.length > 0 ? (
+        <ScreenshotGallery screenshots={app.storeScreenshots} appName={app.name} />
+      ) : null}
+
       {isAdminSystemApp(app) ? (
         <div role="note" className="flex gap-3 rounded-xl border border-amber-500/40 bg-amber-500/10 p-5">
           <Icon name="shield" size={24} className="mt-0.5 shrink-0 text-amber-600 dark:text-amber-400" />
@@ -250,7 +271,9 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
               <CardTitle>About this app</CardTitle>
             </CardHeader>
             <CardContent className="space-y-3 text-[15px] leading-relaxed text-muted-foreground">
-              {descriptionParagraphs.length > 0 ? (
+              {app.storeAboutMarkdown ? (
+                <ListingAbout markdown={app.storeAboutMarkdown} />
+              ) : descriptionParagraphs.length > 0 ? (
                 descriptionParagraphs.map((paragraph, index) => <p key={index}>{paragraph}</p>)
               ) : (
                 <p>The developer has not added a description yet. Check the app site or its privacy policy for details.</p>
@@ -363,6 +386,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
               <ExternalLinkRow label="Homepage" url={app.homepage_url} fallback="Not provided" />
               <ExternalLinkRow label="Privacy policy" url={app.privacy_policy_url} fallback="Not provided" />
               <ExternalLinkRow label="Terms of use" url={app.terms_url} fallback="Not provided" />
+              <OnepassPrivacyNotice app={app} variant="inline" className="mt-2.5" />
             </CardContent>
           </Card>
 
@@ -388,6 +412,37 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
                   <dt className="text-muted-foreground">Users connected</dt>
                   <dd className="font-medium">{connectCount.toLocaleString()}</dd>
                 </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Current rank</dt>
+                  <dd className="font-medium">{store.isLoading ? "—" : currentRank !== null ? `#${currentRank}` : "Not ranked"}</dd>
+                </div>
+                <div className="flex justify-between gap-3">
+                  <dt className="text-muted-foreground">Previous rank</dt>
+                  <dd className="font-medium" title={previous.kind === "rank" ? `Chart from ${formatDate(previous.date)}` : undefined}>
+                    {previous.kind === "rank" ? (
+                      <>
+                        #{previous.rank}
+                        {rankDelta !== null && rankDelta > 0 ? (
+                          <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs font-semibold text-emerald-600 dark:text-emerald-400">
+                            <Icon name="trend" size={14} weight="bold" aria-hidden />
+                            {rankDelta}
+                          </span>
+                        ) : rankDelta !== null && rankDelta < 0 ? (
+                          <span className="ml-1.5 inline-flex items-center gap-0.5 text-xs font-semibold text-destructive">
+                            <Icon name="trendDown" size={14} weight="bold" aria-hidden />
+                            {Math.abs(rankDelta)}
+                          </span>
+                        ) : rankDelta === 0 ? (
+                          <span className="ml-1.5 text-xs font-normal text-muted-foreground">no change</span>
+                        ) : null}
+                      </>
+                    ) : previous.kind === "new" ? (
+                      "New"
+                    ) : (
+                      "—"
+                    )}
+                  </dd>
+                </div>
                 {app.created_at ? (
                   <div className="flex justify-between gap-3">
                     <dt className="text-muted-foreground">Listed</dt>
@@ -405,6 +460,8 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
           </Card>
         </div>
       </div>
+
+      <ListingAnalytics appId={app.id} appName={app.name} />
 
       {store.isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-hidden="true">

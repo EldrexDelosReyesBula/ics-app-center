@@ -56,6 +56,7 @@ const storageRows: [string, string][] = [
   ["Theme preference", "localStorage, this browser only"],
   ["Connected list (per-account + signed-out buckets)", "localStorage, this browser only; account bucket erased when that session ends"],
   ["Session markers (returning-user flag, probe timing, sign-out flag, tab-sync ID)", "localStorage, this browser only; no identity data, no tokens"],
+  ["Chart rank history (app IDs + rank by date, last 14 days)", "localStorage, this browser only; powers Previous rank on listing pages"],
   ["OnePass SDK session + PKCE state/verifiers", "Browser memory via the official SDK (tokens never persisted); PKCE state in session storage; cleared on sign-out"],
   ["Hashed install record (signed in)", "Firestore installs collection — hash + app ID + timestamps only. Shown publicly only as an aggregated “N connected” count per app; individual records are never displayed."],
   ["Reviews & ratings (signed in)", "Firestore reviews collection — hash + app ID + rating + optional text. Shown publicly as anonymous reviews and averages; hashes never displayed."],

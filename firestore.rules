@@ -7,6 +7,13 @@ rules_version = '2';
 //   storefront), writes denied from the browser. Admin writes happen only
 //   through /api/admin/* with the Firebase Admin SDK after the caller's
 //   OnePass token is verified server-side. The Admin SDK bypasses rules.
+// - app_listings: PUBLIC READ (developer storefront copy: about text, display
+//   logo, up to four screenshots). Browser writes denied; developers save
+//   through /api/developer/listing after OnePass verifies ownership.
+// - app_listing_owners / claim_requests: server only. Ownership records a
+//   SHA-256 user hash and is never exposed to the browser.
+// - app_analytics / app_visitors: server only (listing visit counters and
+//   per-day dedupe markers).
 // - reports: CREATE-ONLY from the browser with strict field validation.
 //   No browser reads — admins read via /api/admin/reports (Admin SDK).
 // - installs: documents hold ONLY a SHA-256 user hash + public app ID +
@@ -66,6 +73,32 @@ service cloud.firestore {
     match /app_overrides/{appId} {
       allow read: if true;
       allow write: if false;
+    }
+
+    match /app_listings/{appId} {
+      // Public storefront copy only. isClaimed + storefront fields; no hashes.
+      allow read: if true;
+      allow write: if false;
+    }
+
+    match /app_listing_owners/{appId} {
+      allow read, write: if false;
+    }
+
+    match /claim_requests/{requestId} {
+      allow read, write: if false;
+    }
+
+    match /app_analytics/{appId} {
+      allow read, write: if false;
+
+      match /{document=**} {
+        allow read, write: if false;
+      }
+    }
+
+    match /app_visitors/{visitorId} {
+      allow read, write: if false;
     }
 
     match /reports/{reportId} {

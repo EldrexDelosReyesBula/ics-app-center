@@ -5,6 +5,8 @@ import { onepassBaseUrl } from "@/lib/env";
 
 const STORE_LINKS = [
   { href: "/", label: "Storefront" },
+  { href: "/onepass", label: "OnePass Core" },
+  { href: "/developer", label: "Developer Studio" },
   { href: "/connected", label: "Connected apps" },
   { href: "/docs", label: "Documentation" },
   { href: "/privacy", label: "Privacy Policy" },
@@ -19,7 +21,7 @@ export function SiteFooter() {
   ];
 
   return (
-    <footer className="border-t bg-muted/40 pb-20 md:pb-0">
+    <footer className="border-t bg-muted/40 pb-[calc(4.75rem+env(safe-area-inset-bottom))] md:pb-0">
       <div className="container grid gap-10 py-12 sm:grid-cols-2 lg:grid-cols-4">
         <div className="space-y-3">
           <div className="flex items-center gap-2.5">

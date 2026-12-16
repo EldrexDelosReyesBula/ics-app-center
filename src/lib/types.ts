@@ -83,6 +83,50 @@ export interface AppOverride {
   hidden: boolean;
 }
 
+/** One storefront screenshot (WebP, compressed + metadata-stripped server-side). */
+export interface ListingScreenshot {
+  url: string;
+  caption: string | null;
+  order: number;
+}
+
+/**
+ * Developer-owned storefront listing in Firestore (`app_listings`).
+ *
+ * Strict boundary: only storefront surface fields live here. Identity,
+ * OAuth credentials, redirect URIs, scopes, official links, and team
+ * ownership stay in OnePass DevCon and are never written by the App Center.
+ */
+export interface StoreListing {
+  appId: string;
+  aboutMarkdown: string | null;
+  logoOverrideUrl: string | null;
+  screenshots: ListingScreenshot[];
+  isClaimed: boolean;
+  updatedAt: string | null;
+}
+
+/** One app owned by the signed-in developer (GET /api/v1/apps on OnePass). */
+export interface DeveloperAppSummary {
+  clientId: string;
+  name: string;
+  status: string | null;
+  mode: string | null;
+  listing: StoreListing | null;
+  claimRequestStatus: "pending" | "approved" | "rejected" | null;
+}
+
+/** Public App Center analytics for one listing (never exposed by OnePass). */
+export interface AppAnalytics {
+  totalViews: number;
+  signedInViews: number;
+  guestViews: number;
+  uniqueSignedInUsers: number;
+  monthly: { month: string; views: number }[];
+  yearly: { year: string; views: number }[];
+  lastViewedAt: string | null;
+}
+
 /** A PublicApp merged with its Firestore curation (when present). */
 export interface EnrichedApp extends PublicApp {
   storeCategorySlug: string | null;
@@ -92,6 +136,12 @@ export interface EnrichedApp extends PublicApp {
   featured: boolean;
   featuredOrder: number;
   hiddenInStore: boolean;
+  /** Developer storefront copy from `app_listings` (null = use OnePass description). */
+  storeAboutMarkdown: string | null;
+  /** Developer screenshots from `app_listings` (max 4). */
+  storeScreenshots: ListingScreenshot[];
+  /** True once the listing is claimed in the App Center. */
+  storeIsClaimed: boolean;
 }
 
 export type ReportStatus = "open" | "reviewing" | "resolved";

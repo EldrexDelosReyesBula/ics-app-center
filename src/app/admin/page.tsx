@@ -23,7 +23,17 @@ import type { EnrichedApp, StoreCategory, Visibility } from "@/lib/types";
  * bearer token server-side before using the Firebase Admin SDK.
  */
 
-type Tab = "categories" | "featured" | "overrides" | "reports";
+type Tab = "categories" | "featured" | "overrides" | "claims" | "reports";
+
+interface AdminClaim {
+  id: string;
+  appId: string;
+  requesterName: string | null;
+  requesterHashPrefix: string | null;
+  note: string | null;
+  status: string;
+  createdAt: string | null;
+}
 
 interface AdminReport {
   id: string;
@@ -350,6 +360,8 @@ export default function AdminPage() {
   const [sdkMissing, setSdkMissing] = React.useState(false);
   const [categories, setCategories] = React.useState<StoreCategory[]>([]);
   const [reports, setReports] = React.useState<AdminReport[]>([]);
+  const [claims, setClaims] = React.useState<AdminClaim[]>([]);
+  const [confirmClaimId, setConfirmClaimId] = React.useState<string | null>(null);
   const [adminLoading, setAdminLoading] = React.useState(true);
   const [appQuery, setAppQuery] = React.useState("");
 
@@ -365,12 +377,14 @@ export default function AdminPage() {
     if (!isAdmin) return;
     setAdminLoading(true);
     try {
-      const [cats, reps] = await Promise.all([
+      const [cats, reps, claimList] = await Promise.all([
         adminFetch<StoreCategory[]>("/api/admin/categories"),
         adminFetch<AdminReport[]>("/api/admin/reports"),
+        adminFetch<AdminClaim[]>("/api/admin/claims?status=pending").catch(() => [] as AdminClaim[]),
       ]);
       setCategories(cats);
       setReports(reps);
+      setClaims(claimList);
       setSdkMissing(false);
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 503) {
@@ -417,6 +431,19 @@ export default function AdminPage() {
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 503) setSdkMissing(true);
       toast(error instanceof Error ? error.message : "Update failed.", "error");
+    }
+  }
+
+  async function decideClaim(claim: AdminClaim, action: "approve" | "reject") {
+    try {
+      await adminFetch(`/api/admin/claims/${claim.id}`, { method: "POST", body: JSON.stringify({ action }) });
+      setClaims((current) => current.filter((entry) => entry.id !== claim.id));
+      setConfirmClaimId(null);
+      toast(action === "approve" ? "Listing claim approved." : "Listing claim rejected.");
+      void loadAdminData();
+    } catch (error) {
+      if (error instanceof AdminApiError && error.status === 503) setSdkMissing(true);
+      toast(error instanceof Error ? error.message : "Decision failed.", "error");
     }
   }
 
@@ -469,6 +496,7 @@ export default function AdminPage() {
     { id: "categories", label: "Categories", icon: "grid", badge: categories.length },
     { id: "featured", label: "Featured apps", icon: "star", badge: store.featured.length },
     { id: "overrides", label: "App listings", icon: "list" },
+    { id: "claims", label: "Listing claims", icon: "edit", badge: claims.length || undefined },
     { id: "reports", label: "Reports", icon: "flag", badge: reports.filter((r) => r.status === "open").length || undefined },
   ];
 
@@ -611,6 +639,73 @@ export default function AdminPage() {
             </ul>
           )}
         </section>
+      ) : tab === "claims" ? (
+        <section className="space-y-4" aria-label="Listing claims">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Collaborators and new maintainers ask to manage a storefront listing here. OnePass owners are verified
+              automatically and never appear in this queue. Approving changes only the App Center listing — OAuth
+              credentials, scopes, and teams stay untouched.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadAdminData()}>
+              <Icon name="refresh" size={15} /> Refresh
+            </Button>
+          </div>
+          {claims.length === 0 ? (
+            <EmptyState
+              icon="edit"
+              title="No pending claims"
+              description="Claim requests from developers who are not the OnePass owner of an app will appear here for review."
+            />
+          ) : (
+            <ul className="space-y-3">
+              {claims.map((claim) => (
+                <li key={claim.id}>
+                  <Card className="p-4">
+                    <div className="flex flex-wrap items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{claim.appId}</code>
+                          <Badge variant="warning">pending</Badge>
+                        </p>
+                        <p className="mt-1 text-[13px] text-muted-foreground">
+                          {claim.requesterName ?? "Unnamed developer"}
+                          {claim.requesterHashPrefix ? ` · requester ${claim.requesterHashPrefix}…` : ""}
+                          {" · "}
+                          {formatDate(claim.createdAt)}
+                        </p>
+                        {claim.note ? (
+                          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{claim.note}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        {confirmClaimId === claim.id ? (
+                          <>
+                            <Button type="button" size="sm" onClick={() => void decideClaim(claim, "approve")}>
+                              <Icon name="check" size={15} /> Confirm approve
+                            </Button>
+                            <Button type="button" size="sm" variant="ghost" onClick={() => setConfirmClaimId(null)}>
+                              Cancel
+                            </Button>
+                          </>
+                        ) : (
+                          <>
+                            <Button type="button" size="sm" onClick={() => setConfirmClaimId(claim.id)}>
+                              <Icon name="check" size={15} /> Approve
+                            </Button>
+                            <Button type="button" size="sm" variant="outline" onClick={() => void decideClaim(claim, "reject")}>
+                              <Icon name="close" size={15} /> Reject
+                            </Button>
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
       ) : (
         <section className="space-y-4" aria-label="Reports">
           <div className="flex items-center justify-between gap-3">
@@ -668,4 +763,4 @@ export default function AdminPage() {
 }
 
 /** Icon names used by the admin tabs (kept local to avoid a wide import). */
-type IconNameForTab = "grid" | "star" | "list" | "flag";
+type IconNameForTab = "grid" | "star" | "list" | "edit" | "flag";

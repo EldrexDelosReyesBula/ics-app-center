@@ -12,6 +12,8 @@ import { useInstalled } from "@/hooks/use-installed";
 import { useInstallCounts } from "@/hooks/use-install-counts";
 import { useReviewStats } from "@/hooks/use-reviews";
 import { useStoreData } from "@/hooks/use-store-data";
+import { useRecordRankSnapshot } from "@/hooks/use-rank-snapshot";
+import { rankApps } from "@/lib/ranking";
 import { AppCard } from "@/components/store/app-card";
 import { BadgedAppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
@@ -20,6 +22,7 @@ import { InstallButton } from "@/components/store/install-button";
 import { RatingSummary, Stars } from "@/components/store/reviews";
 import { RankCelebration } from "@/components/store/rank-celebration";
 import { ConnectCount } from "@/components/store/badges";
+import { DeveloperCtaBanner, DeveloperGuidesSection } from "@/components/store/developer-cta";
 import { onepassBaseUrl } from "@/lib/env";
 import { visibilityLabel } from "@/lib/store";
 import { cn, formatDate } from "@/lib/utils";
@@ -167,16 +170,12 @@ export default function HomePage() {
 
   // Apple-style chart ranking (full list; chart shows top 5, celebrations
   // use the top 10): rating average, then review count, then connections.
+  // Shared with the detail page's Listing details via lib/ranking.
   const rankedApps = React.useMemo(() => {
     if (!isDefaultView) return [];
-    return [...store.visibleApps].sort(
-      (a, b) =>
-        (reviewStats[b.id]?.average ?? 0) - (reviewStats[a.id]?.average ?? 0) ||
-        (reviewStats[b.id]?.count ?? 0) - (reviewStats[a.id]?.count ?? 0) ||
-        (connectCounts[b.id] ?? 0) - (connectCounts[a.id] ?? 0) ||
-        a.name.localeCompare(b.name),
-    );
+    return rankApps(store.visibleApps, reviewStats, connectCounts);
   }, [isDefaultView, store.visibleApps, reviewStats, connectCounts]);
+  useRecordRankSnapshot(rankedApps, !store.isLoading);
 
   const topApps = rankedApps.slice(0, 5);
 
@@ -328,7 +327,7 @@ export default function HomePage() {
             <div>
               <h2 id="featured-heading" className="flex items-center gap-2 font-display text-2xl font-semibold tracking-tight">
                 <Icon name="star" size={24} className="text-[#b8912a] dark:text-gold" weight="fill" />
-                Featured
+                Featured Apps
               </h2>
               <p className="text-sm text-muted-foreground">
                 {featuredIsPinned
@@ -593,42 +592,22 @@ export default function HomePage() {
         ) : null}
       </section>
 
-      {/* Contribute / join band */}
+      {/* Developer acquisition: OnePass DevCon is the only way to publish */}
+      <DeveloperCtaBanner />
+
+      <DeveloperGuidesSection />
+
+      {/* Member + platform band */}
       <section aria-labelledby="contribute-heading" className="space-y-4">
         <div>
           <h2 id="contribute-heading" className="font-display text-2xl font-semibold tracking-tight">
-            Build. Join. Contribute.
+            Join ICS. Extend OnePass.
           </h2>
           <p className="mt-1 max-w-xl text-sm text-muted-foreground">
-            This storefront only works because ICS students build for it. Ship a tool, join the ecosystem, or extend
-            OnePass itself — everything below takes minutes to start.
+            The storefront only lists apps. Membership, digital IDs, and platform extensions live in OnePass itself.
           </p>
         </div>
-        <div className="grid grid-cols-1 gap-4 md:grid-cols-3">
-          <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
-            <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">
-              <Icon name="hammer" size={22} />
-            </span>
-            <h3 className="mt-4 font-display text-lg font-semibold tracking-tight">Build for the ecosystem</h3>
-            <p className="mt-1.5 flex-1 text-sm leading-relaxed text-muted-foreground">
-              Register your tool in OnePass and publish it — it appears in this store automatically, with your
-              verified developer badge and declared permissions. No separate store upload.
-            </p>
-            <div className="mt-4 flex flex-wrap gap-2">
-              <Button asChild size="sm">
-                <a href={`${onepassBaseUrl}/developer`} target="_blank" rel="noopener noreferrer">
-                  <Icon name="hammer" size={15} />
-                  Open Developer Console
-                </a>
-              </Button>
-              <Button asChild size="sm" variant="outline">
-                <Link href="/docs/developers">
-                  <Icon name="book" size={15} />
-                  Developer guide
-                </Link>
-              </Button>
-            </div>
-          </div>
+        <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
 
           <div className="flex flex-col rounded-xl border bg-card p-6 shadow-sm lift hover:-translate-y-1 hover:border-primary/40 hover:shadow-md">
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/15 text-primary ring-1 ring-primary/25">

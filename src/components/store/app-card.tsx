@@ -5,6 +5,7 @@ import { Icon } from "@/components/lyra/icon";
 import { BadgedAppLogo } from "./app-logo";
 import { InstallButton } from "./install-button";
 import { CapabilityBadges, ConnectCount } from "./badges";
+import { OnepassPrivacyNotice } from "./privacy-notice";
 import { RatingSummary } from "./reviews";
 import { visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
@@ -65,6 +66,8 @@ export function AppCard({
         </p>
 
         <CapabilityBadges app={app} />
+
+        <OnepassPrivacyNotice app={app} className="self-start" />
       </div>
 
       <div className="relative z-10 flex items-center justify-between gap-3 border-t bg-muted/40 px-5 py-3">

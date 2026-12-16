@@ -6,10 +6,11 @@ import { useSession } from "@/components/providers/auth-provider";
 import {
   subscribeCategories,
   subscribeFeatured,
+  subscribeListings,
   subscribeOverrides,
 } from "@/lib/firestore";
 import { enrichApps, featuredApps, visibleApps } from "@/lib/store";
-import type { AppOverride, EnrichedApp, FeaturedEntry, StoreCategory } from "@/lib/types";
+import type { AppOverride, EnrichedApp, FeaturedEntry, StoreCategory, StoreListing } from "@/lib/types";
 
 /**
  * The full storefront data pipeline:
@@ -25,6 +26,7 @@ export function useStoreData() {
   const [categories, setCategories] = React.useState<StoreCategory[]>([]);
   const [featured, setFeatured] = React.useState<FeaturedEntry[]>([]);
   const [overrides, setOverrides] = React.useState<AppOverride[]>([]);
+  const [listings, setListings] = React.useState<StoreListing[]>([]);
   const [storeError, setStoreError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
@@ -33,13 +35,14 @@ export function useStoreData() {
       subscribeCategories(setCategories, handleError),
       subscribeFeatured(setFeatured, handleError),
       subscribeOverrides(setOverrides, handleError),
+      subscribeListings(setListings, handleError),
     ];
     return () => unsubscribes.forEach((unsubscribe) => unsubscribe());
   }, []);
 
   const enriched = React.useMemo(
-    () => enrichApps(apps, categories, featured, overrides),
-    [apps, categories, featured, overrides],
+    () => enrichApps(apps, categories, featured, overrides, listings),
+    [apps, categories, featured, overrides, listings],
   );
 
   const visible = React.useMemo(
@@ -60,6 +63,7 @@ export function useStoreData() {
     categories,
     featured,
     overrides,
+    listings,
     source,
     fetchedAt,
     isLoading: isLoading || session.status === "loading",

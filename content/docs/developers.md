@@ -54,6 +54,28 @@ Accepted events: app.updated · app.published · app.suspended
 Responses: 202 stored · 401 bad secret · 503 not configured yet
 ```
 
+## Your App Center listing (Developer Studio)
+
+The OnePass catalog supplies the facts: name, description, logo, links, scopes, collaborators, and status. The App Center adds an optional **storefront layer** on top, and you own it at [/developer](/developer).
+
+**Claiming.** Sign in with the OnePass account that owns the app. OnePass returns your apps (`GET /api/v1/apps`), so an app you own is claimed the first time you save — no approval step. If you are a collaborator or you took over maintenance, send a claim request from the same page; an App Center admin reviews it. A listing has exactly one owner at a time.
+
+**What you can edit** (stored in the App Center's own Firestore, never in OnePass):
+
+| Field | Rules |
+| --- | --- |
+| About this app | Markdown, up to 4,000 characters. Replaces the OnePass description on the listing when set. |
+| Display logo override | Optional HTTPS image URL. The OnePass logo is untouched. |
+| Screenshots | Up to 4. PNG, JPG, WebP, or SVG, 8 MB max each. |
+
+Screenshots are decoded and re-encoded server-side: **WebP quality 83, max 1280 px**, and every piece of EXIF/GPS/XMP metadata is dropped by construction. SVG input is rasterized first, so no script or external reference survives. Files are stored on the App Center's own CDN — OnePass never accepts third-party uploads and never stores your app's media.
+
+**What stays read-only** in the App Center: client ID, client secret, redirect URIs, declared scopes, app mode, status, official links, and team membership. Those live in the OnePass Developer Console and appear in the studio only for reference. The App Center cannot change them, and no App Center route ever writes an OAuth client.
+
+**Listing insights.** Each listing shows visits over time, how many visits came from signed-in members, and unique signed-in members, broken down by month and year. Counters are deduplicated per visitor per day and store only SHA-256 identity hashes — no IP addresses, no user agents, no OnePass subjects. These numbers exist only in the App Center and are never published by the OnePass API.
+
+**Privacy badge.** If your app has no `privacy_url` or `terms_url` in OnePass, the listing is still shown — it carries a **“Protected by OnePass Core Privacy”** badge that explains what the OnePass identity layer guarantees under RA 10173. It is not a substitute for your own policy: add both URLs in the Developer Console to clear the badge.
+
 ## Good listing rules
 
 - HTTPS logo URL (the store falls back to a monogram tile for anything else).

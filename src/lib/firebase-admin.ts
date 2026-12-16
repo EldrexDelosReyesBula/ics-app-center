@@ -2,7 +2,8 @@ import "server-only";
 import { readFileSync } from "node:fs";
 import { cert, getApps, initializeApp, type App } from "firebase-admin/app";
 import { getFirestore, type Firestore } from "firebase-admin/firestore";
-import { firebaseServiceAccountJson, firebaseServiceAccountPath } from "./env-server";
+import { getStorage, type Storage } from "firebase-admin/storage";
+import { firebaseServiceAccountJson, firebaseServiceAccountPath, storageBucketServer } from "./env-server";
 
 /**
  * Firebase Admin SDK (server-only).
@@ -20,6 +21,15 @@ export class AdminNotConfiguredError extends Error {
       "Firebase Admin SDK is not configured. Set FIREBASE_SERVICE_ACCOUNT_JSON (or FIREBASE_SERVICE_ACCOUNT_PATH) from Firebase console → Project settings → Service accounts.",
     );
     this.name = "AdminNotConfiguredError";
+  }
+}
+
+export class StorageNotConfiguredError extends Error {
+  constructor() {
+    super(
+      "Firebase Storage is not configured. Set FIREBASE_STORAGE_BUCKET (or NEXT_PUBLIC_FIREBASE_STORAGE_BUCKET) to the App Center storage bucket.",
+    );
+    this.name = "StorageNotConfiguredError";
   }
 }
 
@@ -72,10 +82,25 @@ export function getAdminDb(): Firestore {
   return cachedDb;
 }
 
+let cachedBucket: ReturnType<Storage["bucket"]> | null = null;
+
+/** Firebase Storage bucket for App Center listing media (screenshots). */
+export function getAdminBucket(): ReturnType<Storage["bucket"]> {
+  if (cachedBucket) return cachedBucket;
+  if (!storageBucketServer) throw new StorageNotConfiguredError();
+  cachedBucket = getStorage(getAdminApp()).bucket(storageBucketServer);
+  return cachedBucket;
+}
+
 export const COLLECTIONS = {
   categories: "categories",
   featuredApps: "featured_apps",
   appOverrides: "app_overrides",
+  appListings: "app_listings",
+  claimRequests: "claim_requests",
+  appAnalytics: "app_analytics",
+  appVisitors: "app_visitors",
+  appViewEvents: "app_view_events",
   reports: "reports",
   installs: "installs",
   webhookEvents: "webhook_events",

@@ -181,6 +181,33 @@ export async function fetchUserInfo(accessToken: string): Promise<OnePassUserInf
   return user as OnePassUserInfo;
 }
 
+export interface VerifiedUser {
+  sub: string;
+  userHash: string;
+  name: string | null;
+  email: string | null;
+  role: string | null;
+  status: string | null;
+}
+
+/**
+ * Any signed-in OnePass member (member, developer, or admin). Used by
+ * developer-facing routes that only need a verified identity, not admin
+ * rights. The raw `sub` never leaves the server: callers get its hash.
+ */
+export async function verifyUserToken(accessToken: string): Promise<VerifiedUser | null> {
+  const user = await fetchUserInfo(accessToken);
+  if (!user || typeof user.sub !== "string" || user.sub === "") return null;
+  return {
+    sub: user.sub,
+    userHash: sha256HexServer(user.sub),
+    name: str(user.name),
+    email: str(user.email),
+    role: typeof user.role === "string" ? user.role : null,
+    status: typeof user.status === "string" ? user.status : null,
+  };
+}
+
 export interface VerifiedAdmin {
   sub: string;
   userHash: string;
@@ -192,14 +219,52 @@ export interface VerifiedAdmin {
  * AND carry role "admin" (or have its sub hash allowlisted server-side).
  */
 export async function verifyAdminToken(accessToken: string): Promise<VerifiedAdmin | null> {
-  const user = await fetchUserInfo(accessToken);
-  if (!user || typeof user.sub !== "string") return null;
-  const userHash = sha256HexServer(user.sub);
-  const role = typeof user.role === "string" ? user.role : null;
-  if (role === "admin" || adminUserHashesServer.has(userHash)) {
-    return { sub: user.sub, userHash, role };
+  const user = await verifyUserToken(accessToken);
+  if (!user) return null;
+  if (user.role === "admin" || adminUserHashesServer.has(user.userHash)) {
+    return { sub: user.sub, userHash: user.userHash, role: user.role };
   }
   return null;
+}
+
+export interface OwnedOnePassApp {
+  clientId: string;
+  name: string;
+  status: string | null;
+  mode: string | null;
+  scopes: string[];
+}
+
+/**
+ * Apps the caller owns, straight from OnePass (`GET /api/v1/apps` with the
+ * caller's bearer token). This is the authoritative ownership signal for
+ * automatic listing claims — the App Center never guesses from a display
+ * name or email.
+ */
+export async function fetchDeveloperApps(
+  accessToken: string,
+): Promise<{ ok: boolean; status: number; apps: OwnedOnePassApp[] }> {
+  const { ok, status, body } = await fetchJson("/api/v1/apps", {
+    headers: { Authorization: `Bearer ${accessToken}` },
+  }).catch(() => ({ ok: false, status: 502, body: null }));
+  const record = asRecord(body);
+  const list = Array.isArray(record.data) ? record.data : [];
+  return {
+    ok,
+    status,
+    apps: list
+      .map((entry) => {
+        const app = asRecord(entry);
+        return {
+          clientId: str(app.client_id) ?? "",
+          name: str(app.name) ?? "Unnamed app",
+          status: str(app.status),
+          mode: str(app.mode),
+          scopes: strArray(app.allowed_scopes),
+        } satisfies OwnedOnePassApp;
+      })
+      .filter((app) => app.clientId !== ""),
+  };
 }
 
 export interface ConnectedAppSummary {

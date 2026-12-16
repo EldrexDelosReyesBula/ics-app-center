@@ -16,6 +16,7 @@ import {
   type Unsubscribe,
 } from "firebase/firestore";
 import { getDb } from "./firebase";
+import { toStoreListing } from "./listing";
 import { slugify } from "./utils";
 import type {
   AppOverride,
@@ -25,6 +26,7 @@ import type {
   ReviewRecord,
   ReviewStats,
   StoreCategory,
+  StoreListing,
   Visibility,
 } from "./types";
 
@@ -43,6 +45,7 @@ export const COLLECTION_NAMES = {
   categories: "categories",
   featuredApps: "featured_apps",
   appOverrides: "app_overrides",
+  appListings: "app_listings",
   reports: "reports",
   installs: "installs",
   reviews: "reviews",
@@ -148,6 +151,35 @@ export function subscribeOverrides(onData: (overrides: AppOverride[]) => void, o
               hidden: data.hidden === true,
             };
           }),
+        );
+      },
+      (error) => onError?.(error),
+    );
+  })();
+  return () => unsubscribe();
+}
+
+/**
+ * Subscribe to developer storefront listings (`app_listings`).
+ *
+ * Public read: about copy, a display logo override, and up to four
+ * screenshots. Identity, links, scopes, and teams stay in OnePass and are
+ * never mirrored here.
+ */
+export function subscribeListings(onData: (listings: StoreListing[]) => void, onError?: (error: Error) => void): Unsubscribe {
+  let unsubscribe: Unsubscribe = () => {};
+  void (async () => {
+    const db = await getDb();
+    if (!db) {
+      onData([]);
+      return;
+    }
+    const origin = typeof window !== "undefined" ? window.location.origin : "https://localhost";
+    unsubscribe = onSnapshot(
+      collection(db, COLLECTION_NAMES.appListings),
+      (snapshot) => {
+        onData(
+          snapshot.docs.map((snap) => toStoreListing(snap.id, snap.data() as Record<string, unknown>, origin)),
         );
       },
       (error) => onError?.(error),
