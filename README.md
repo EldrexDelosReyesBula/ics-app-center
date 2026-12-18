@@ -120,7 +120,7 @@ See `.env.example` for the full annotated list.
 | `NEXT_PUBLIC_FIREBASE_*` | both | Firebase web config (`eldrex-9ab27`) |
 | `FIREBASE_SERVICE_ACCOUNT_JSON` | server only | Admin SDK credential for `/api/admin/*`, `/api/developer/*`, listings, analytics |
 | `FIREBASE_STORAGE_BUCKET` | server only | Screenshot storage (falls back to the public bucket id) |
-| `NEOCITIES_API_KEY` / `NEOCITIES_SITE` | server only | Optional screenshot CDN; when unset, media stays in Firebase Storage |
+| `APP_CENTER_NEOCITIES_API_KEY` / `APP_CENTER_NEOCITIES_SITE` | server only | Optional screenshot CDN (`icsappcenter.neocities.org`); when the key is unset, media stays in Firebase Storage. Prefixed so a shell-level `NEOCITIES_*` for another site cannot redirect uploads |
 | `APP_CENTER_WEBHOOK_SECRET` | server only | Shared secret for `POST /api/webhooks/onepass` |
 | `ONEPASS_ADMIN_USER_HASHES` | server only | Fallback admin allowlist (SHA-256 of OnePass `sub`) |
 | `NEXT_PUBLIC_SITE_URL` | both | Public origin for sitemap/metadata |

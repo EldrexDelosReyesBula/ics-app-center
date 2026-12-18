@@ -46,8 +46,20 @@ export const storageBucketServer = clean(
  * present the processed WebP is uploaded there (the App Center's dedicated
  * site, separate from the OnePass CDN). Otherwise media stays in Firebase
  * Storage and is streamed through /api/media/listing/*.
+ *
+ * The APP_CENTER_-prefixed names win over the bare NEOCITIES_* names: the
+ * OnePass site exports NEOCITIES_SITE=ebula.neocities.org on the same dev
+ * machines, and a process env value beats .env.local — without the prefix an
+ * App Center upload could be pointed at the OnePass site by accident.
  */
-export const neocitiesApiKey = clean(process.env.NEOCITIES_API_KEY);
-export const neocitiesSite = clean(process.env.NEOCITIES_SITE);
-export const neocitiesPathPrefix = clean(process.env.NEOCITIES_PATH_PREFIX, "appcenter/screenshots");
+export const neocitiesApiKey = clean(
+  process.env.APP_CENTER_NEOCITIES_API_KEY || process.env.NEOCITIES_API_KEY,
+);
+export const neocitiesSite = clean(
+  process.env.APP_CENTER_NEOCITIES_SITE || process.env.NEOCITIES_SITE,
+);
+export const neocitiesPathPrefix = clean(
+  process.env.APP_CENTER_NEOCITIES_PATH_PREFIX || process.env.NEOCITIES_PATH_PREFIX,
+  "appcenter",
+);
 export const neocitiesEnabled = neocitiesApiKey !== "" && neocitiesSite !== "";
