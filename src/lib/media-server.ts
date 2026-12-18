@@ -9,6 +9,7 @@ import {
 } from "./env-server";
 import { getAdminBucket } from "./firebase-admin";
 import { MAX_SCREENSHOT_BYTES, SCREENSHOT_MIME_TYPES } from "./listing";
+import { slugify } from "./utils";
 
 /**
  * Listing screenshot pipeline (server-only).
@@ -19,13 +20,14 @@ import { MAX_SCREENSHOT_BYTES, SCREENSHOT_MIME_TYPES } from "./listing";
  * first, so no script or external reference survives the conversion.
  *
  * Storage target: the App Center's own Neocities site when
- * NEOCITIES_API_KEY + NEOCITIES_SITE are set (the masterplan's CDN), else
- * Firebase Storage, streamed back through /api/media/listing/*.
+ * APP_CENTER_NEOCITIES_API_KEY + APP_CENTER_NEOCITIES_SITE are set, under
+ * `<prefix>/<app-name>/images/<hash>.webp`; otherwise Firebase Storage,
+ * streamed back through /api/media/listing/*.
  */
 
 const MAX_DIMENSION = 1280;
 const WEBP_QUALITY = 83;
-export const MEDIA_PATH_PREFIX = "appcenter/screenshots";
+export const MEDIA_PATH_PREFIX = "appcenter";
 
 export class MediaValidationError extends Error {
   constructor(message: string) {
@@ -62,15 +64,33 @@ export async function processListingImage(file: File): Promise<ProcessedImage> {
   return { buffer: data, width: info.width, height: info.height, contentType: "image/webp" };
 }
 
+function safeFolderName(appName: string, appId: string): string {
+  return slugify(appName) || slugify(appId) || "app";
+}
+
 /** Content-addressed object path: identical uploads collapse to one file. */
-export function objectPathFor(appId: string, image: Buffer): string {
+export function objectPathFor(appName: string, appId: string, image: Buffer): string {
   const digest = createHash("sha256").update(image).digest("hex").slice(0, 24);
-  return `${MEDIA_PATH_PREFIX}/${appId}/${digest}.webp`;
+  return `${MEDIA_PATH_PREFIX}/${safeFolderName(appName, appId)}/images/${digest}.webp`;
+}
+
+function neocitiesPrefix(): string {
+  return neocitiesPathPrefix.replace(/^\/+|\/+$/g, "") || MEDIA_PATH_PREFIX;
+}
+
+function neocitiesRelative(path: string): string {
+  const prefix = neocitiesPrefix();
+  const stripped = path.replace(new RegExp(`^${MEDIA_PATH_PREFIX}/`), "");
+  return `${prefix}/${stripped}`;
+}
+
+function neocitiesHost(): string {
+  return neocitiesSite.replace(/^https?:\/\//, "").replace(/\/$/, "");
 }
 
 async function uploadToNeocities(path: string, image: Buffer): Promise<string | null> {
   if (!neocitiesEnabled) return null;
-  const relative = `${neocitiesPathPrefix.replace(/^\/+|\/+$/g, "")}/${path.replace(`${MEDIA_PATH_PREFIX}/`, "")}`;
+  const relative = neocitiesRelative(path);
   const form = new FormData();
   form.append(relative, new Blob([new Uint8Array(image)], { type: "image/webp" }), relative.split("/").pop() ?? "screenshot.webp");
   try {
@@ -80,8 +100,9 @@ async function uploadToNeocities(path: string, image: Buffer): Promise<string | 
       body: form,
     });
     if (!response.ok) return null;
-    const site = neocitiesSite.replace(/^https?:\/\//, "").replace(/\/$/, "");
-    return `https://${site}/${relative}`;
+    const body = (await response.json().catch(() => null)) as { result?: string } | null;
+    if (body && body.result && body.result !== "success") return null;
+    return `https://${neocitiesHost()}/${relative}`;
   } catch {
     return null;
   }
@@ -101,16 +122,77 @@ async function uploadToStorage(path: string, image: Buffer): Promise<void> {
  * the target, so the stored listing always carries absolute URLs.
  */
 export async function storeListingImage(
+  appName: string,
   appId: string,
   image: ProcessedImage,
   origin: string,
 ): Promise<string> {
-  const path = objectPathFor(appId, image.buffer);
+  const path = objectPathFor(appName, appId, image.buffer);
   const neocitiesUrl = await uploadToNeocities(path, image.buffer);
   if (neocitiesUrl) return neocitiesUrl;
   await uploadToStorage(path, image.buffer);
   const relative = path.replace(`${MEDIA_PATH_PREFIX}/`, "");
   return new URL(`/api/media/listing/${relative}`, origin).toString();
+}
+
+async function deleteFromNeocities(relativePath: string): Promise<boolean> {
+  if (!neocitiesEnabled) return false;
+  const body = new URLSearchParams();
+  body.append("filenames[]", relativePath);
+  try {
+    const response = await fetch("https://neocities.org/api/delete", {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${neocitiesApiKey}`,
+        "Content-Type": "application/x-www-form-urlencoded",
+      },
+      body: body.toString(),
+    });
+    return response.ok;
+  } catch {
+    return false;
+  }
+}
+
+/**
+ * Delete one listing image owned by the App Center (Neocities or Firebase
+ * Storage). Only URLs on our configured Neocities site or our own
+ * /api/media/listing/* route are touched — developer-provided external URLs
+ * are never deleted. Best-effort: returns false instead of throwing.
+ */
+export async function deleteListingImage(url: string): Promise<boolean> {
+  let parsed: URL;
+  try {
+    parsed = new URL(url);
+  } catch {
+    return false;
+  }
+
+  const site = neocitiesHost();
+  if (site && parsed.hostname.toLowerCase() === site.toLowerCase()) {
+    const relative = decodeURIComponent(parsed.pathname.replace(/^\/+/, ""));
+    if (!relative || relative.includes("..")) return false;
+    return deleteFromNeocities(relative);
+  }
+
+  if (parsed.pathname.startsWith("/api/media/listing/")) {
+    const relative = decodeURIComponent(parsed.pathname.slice("/api/media/listing/".length));
+    if (!relative || relative.includes("..") || relative.startsWith("/")) return false;
+    try {
+      await getAdminBucket().file(`${MEDIA_PATH_PREFIX}/${relative}`).delete({ ignoreNotFound: true });
+      return true;
+    } catch {
+      return false;
+    }
+  }
+
+  return false;
+}
+
+/** Delete a set of removed screenshots (deduplicated, best-effort). */
+export async function deleteListingImages(urls: string[]): Promise<void> {
+  const unique = Array.from(new Set(urls.filter((url) => typeof url === "string" && url !== "")));
+  await Promise.all(unique.map((url) => deleteListingImage(url).catch(() => false)));
 }
 
 export interface StoredImage {

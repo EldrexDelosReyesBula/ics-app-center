@@ -89,6 +89,10 @@ service cloud.firestore {
       allow read, write: if false;
     }
 
+    match /category_requests/{requestId} {
+      allow read, write: if false;
+    }
+
     match /app_analytics/{appId} {
       allow read, write: if false;
 

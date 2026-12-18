@@ -3,11 +3,12 @@ import { FieldValue, Timestamp } from "firebase-admin/firestore";
 import { COLLECTIONS, getAdminDb } from "./firebase-admin";
 import {
   MAX_ABOUT_LENGTH,
+  normalizeCategorySlug,
   normalizeScreenshots,
   normalizeScreenshotUrl,
   normalizeText,
 } from "./listing";
-import type { ListingScreenshot, StoreListing } from "./types";
+import type { CategoryRequestSummary, ListingScreenshot, StoreListing } from "./types";
 
 /**
  * Firestore access for developer storefront listings (server-only).
@@ -45,6 +46,7 @@ export async function readListing(appId: string, origin: string): Promise<StoreL
     aboutMarkdown: normalizeText(data.aboutMarkdown, MAX_ABOUT_LENGTH),
     logoOverrideUrl: normalizeScreenshotUrl(data.logoOverrideUrl, origin),
     screenshots: normalizeScreenshots(data.screenshots, origin),
+    categorySlug: normalizeCategorySlug(data.categorySlug),
     isClaimed: data.isClaimed === true,
     updatedAt: timestampToIso(data.updatedAt),
   };
@@ -94,6 +96,7 @@ export interface ListingInput {
   aboutMarkdown: string | null;
   logoOverrideUrl: string | null;
   screenshots: ListingScreenshot[];
+  categorySlug: string | null;
 }
 
 /** Normalize an untrusted request body into a safe listing payload. */
@@ -102,7 +105,14 @@ export function readListingInput(body: Record<string, unknown>, origin: string):
     aboutMarkdown: normalizeText(body.aboutMarkdown, MAX_ABOUT_LENGTH),
     logoOverrideUrl: normalizeScreenshotUrl(body.logoOverrideUrl, origin),
     screenshots: normalizeScreenshots(body.screenshots, origin),
+    categorySlug: normalizeCategorySlug(body.categorySlug),
   };
+}
+
+/** True when the category slug exists in the admin-managed categories collection. */
+export async function categoryExists(slug: string): Promise<boolean> {
+  const snapshot = await getAdminDb().collection("categories").where("slug", "==", slug).limit(1).get();
+  return !snapshot.empty;
 }
 
 /** Persist storefront fields for a claimed listing. */
@@ -118,6 +128,7 @@ export async function saveListing(appId: string, input: ListingInput): Promise<v
         aboutMarkdown: input.aboutMarkdown,
         logoOverrideUrl: input.logoOverrideUrl,
         screenshots: input.screenshots,
+        categorySlug: input.categorySlug,
         isClaimed: true,
         updatedAt: FieldValue.serverTimestamp(),
       },
@@ -174,4 +185,212 @@ export async function requestClaim(
     createdAt: FieldValue.serverTimestamp(),
   });
   return "pending";
+}
+
+/* ------------------------------------------------------------------ */
+/* Category requests (developers ask admins for a missing category)    */
+/* ------------------------------------------------------------------ */
+
+interface RawCategoryRequest {
+  id: string;
+  appId: string;
+  name: string;
+  description: string | null;
+  status: string;
+  categorySlug: string | null;
+  createdAt: string | null;
+}
+
+function toCategoryRequest(id: string, data: Record<string, unknown>): CategoryRequestSummary {
+  return {
+    id,
+    appId: typeof data.appId === "string" ? data.appId : "",
+    name: typeof data.name === "string" ? data.name : "Unnamed category",
+    description: typeof data.description === "string" ? data.description : null,
+    status: typeof data.status === "string" ? data.status : "pending",
+    categorySlug: typeof data.categorySlug === "string" ? data.categorySlug : null,
+    createdAt: timestampToIso(data.createdAt),
+  };
+}
+
+/** File a category request for one app. Reuses an existing pending request. */
+export async function requestCategory(input: {
+  appId: string;
+  requesterHash: string;
+  requesterName: string | null;
+  name: string;
+  description: string | null;
+}): Promise<{ status: "pending" | "already_requested"; request: CategoryRequestSummary }> {
+  const db = getAdminDb();
+  const existing = await db
+    .collection(COLLECTIONS.categoryRequests)
+    .where("requesterHash", "==", input.requesterHash)
+    .where("status", "==", "pending")
+    .limit(20)
+    .get();
+  const duplicate = existing.docs.find((doc) => {
+    const data = doc.data() as Record<string, unknown>;
+    const sameApp = data.appId === input.appId;
+    const sameName =
+      typeof data.name === "string" && data.name.trim().toLowerCase() === input.name.trim().toLowerCase();
+    return sameApp || sameName;
+  });
+  if (duplicate) {
+    return {
+      status: "already_requested",
+      request: toCategoryRequest(duplicate.id, duplicate.data() as Record<string, unknown>),
+    };
+  }
+
+  const ref = await db.collection(COLLECTIONS.categoryRequests).add({
+    appId: input.appId,
+    requesterHash: input.requesterHash,
+    requesterName: input.requesterName,
+    name: input.name,
+    description: input.description,
+    status: "pending",
+    createdAt: FieldValue.serverTimestamp(),
+  });
+  const created = await ref.get();
+  return { status: "pending", request: toCategoryRequest(ref.id, (created.data() ?? {}) as Record<string, unknown>) };
+}
+
+/** Category requests filed by one developer for one app (all statuses). */
+export async function readCategoryRequestsForRequester(
+  appId: string,
+  userHash: string,
+): Promise<CategoryRequestSummary[]> {
+  const snapshot = await getAdminDb()
+    .collection(COLLECTIONS.categoryRequests)
+    .where("appId", "==", appId)
+    .where("requesterHash", "==", userHash)
+    .limit(20)
+    .get();
+  return snapshot.docs
+    .map((doc) => toCategoryRequest(doc.id, doc.data() as Record<string, unknown>))
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
+/** Admin queue: category requests by status (default pending). */
+export async function listCategoryRequests(status = "pending"): Promise<CategoryRequestSummary[]> {
+  const snapshot = await getAdminDb()
+    .collection(COLLECTIONS.categoryRequests)
+    .where("status", "==", status)
+    .limit(100)
+    .get();
+  return snapshot.docs
+    .map((doc) => toCategoryRequest(doc.id, doc.data() as Record<string, unknown>))
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
+export interface AdminCategoryRequest extends CategoryRequestSummary {
+  requesterName: string | null;
+  requesterHashPrefix: string | null;
+}
+
+/** Admin queue with requester hints (never the full hash). */
+export async function listCategoryRequestsForAdmin(status = "pending"): Promise<AdminCategoryRequest[]> {
+  const snapshot = await getAdminDb()
+    .collection(COLLECTIONS.categoryRequests)
+    .where("status", "==", status)
+    .limit(100)
+    .get();
+  return snapshot.docs
+    .map((doc) => {
+      const data = doc.data() as Record<string, unknown>;
+      return {
+        ...toCategoryRequest(doc.id, data),
+        requesterName: typeof data.requesterName === "string" ? data.requesterName : null,
+        requesterHashPrefix: typeof data.requesterHash === "string" ? data.requesterHash.slice(0, 12) : null,
+      };
+    })
+    .sort((a, b) => (b.createdAt ?? "").localeCompare(a.createdAt ?? ""));
+}
+
+/** Approve or reject a category request; approval creates + assigns the category. */
+export async function resolveCategoryRequest(
+  requestId: string,
+  action: "approve" | "reject",
+  adminHash: string,
+): Promise<
+  | { ok: true; categorySlug: string | null; status: "approved" | "rejected" }
+  | { ok: false; reason: "not_found" | "already_resolved" }
+> {
+  const db = getAdminDb();
+  const requestRef = db.collection(COLLECTIONS.categoryRequests).doc(requestId);
+  const snapshot = await requestRef.get();
+  if (!snapshot.exists) return { ok: false, reason: "not_found" };
+  const data = snapshot.data() as Record<string, unknown>;
+  if (typeof data.status === "string" && data.status !== "pending") {
+    return { ok: false, reason: "already_resolved" };
+  }
+
+  if (action === "reject") {
+    await requestRef.set(
+      {
+        status: "rejected",
+        resolvedBy: adminHash,
+        resolvedAt: FieldValue.serverTimestamp(),
+      },
+      { merge: true },
+    );
+    return { ok: true, categorySlug: null, status: "rejected" };
+  }
+
+  const name = typeof data.name === "string" && data.name.trim() !== "" ? data.name.trim().slice(0, 80) : "Uncategorized";
+  const description = typeof data.description === "string" ? data.description.trim().slice(0, 300) || null : null;
+  const slugifyName = (value: string) =>
+    value
+      .toLowerCase()
+      .trim()
+      .replace(/[^a-z0-9]+/g, "-")
+      .replace(/^-+|-+$/g, "")
+      .slice(0, 60) || "category";
+  let slug = slugifyName(name);
+
+  const existing = await db.collection("categories").where("slug", "==", slug).limit(1).get();
+  if (existing.empty) {
+    const all = await db.collection("categories").orderBy("sortOrder", "asc").get();
+    const nextOrder =
+      all.docs.reduce((max, doc) => {
+        const order = doc.data().sortOrder;
+        return typeof order === "number" && Number.isFinite(order) ? Math.max(max, order) : max;
+      }, -1) + 1;
+    await db.collection("categories").add({
+      name,
+      slug,
+      description,
+      visibility: "all",
+      sortOrder: nextOrder,
+      icon: null,
+      createdAt: FieldValue.serverTimestamp(),
+      updatedAt: FieldValue.serverTimestamp(),
+      updatedBy: adminHash,
+    });
+  } else {
+    const existingSlug = existing.docs[0].data().slug;
+    if (typeof existingSlug === "string") slug = existingSlug;
+  }
+
+  const appId = typeof data.appId === "string" ? data.appId : "";
+  const batch = db.batch();
+  batch.set(
+    requestRef,
+    {
+      status: "approved",
+      categorySlug: slug,
+      resolvedBy: adminHash,
+      resolvedAt: FieldValue.serverTimestamp(),
+    },
+    { merge: true },
+  );
+  if (appId) {
+    batch.set(
+      db.collection(COLLECTIONS.appListings).doc(appId),
+      { appId, categorySlug: slug, updatedAt: FieldValue.serverTimestamp() },
+      { merge: true },
+    );
+  }
+  await batch.commit();
+  return { ok: true, categorySlug: slug, status: "approved" };
 }

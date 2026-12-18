@@ -81,7 +81,8 @@ export function ReportDialog({ app, className }: { app: EnrichedApp; className?:
           Report app
         </Button>
       </DialogTrigger>
-      <DialogContent>
+      <DialogContent className="sm:max-w-lg">
+        <span aria-hidden="true" className="mx-auto -mt-1 h-1 w-10 rounded-full bg-border sm:hidden" />
         <DialogHeader>
           <DialogTitle>Report {app.name}</DialogTitle>
           <DialogDescription>
@@ -126,7 +127,7 @@ export function ReportDialog({ app, className }: { app: EnrichedApp; className?:
               {details.trim().length}/2000 characters{tooShort ? " — add at least 10 characters" : ""}
             </p>
           </div>
-          <DialogFooter>
+          <DialogFooter className="gap-2 [&>*]:w-full sm:[&>*]:w-auto">
             <Button type="button" variant="outline" onClick={() => setOpen(false)} disabled={busy}>
               Cancel
             </Button>

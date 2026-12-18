@@ -8,7 +8,15 @@ import {
   readJsonBody,
   requestOrigin,
 } from "@/lib/developer-api";
-import { claimListing, readListing, readListingInput, readOwnership, saveListing } from "@/lib/listings-server";
+import {
+  categoryExists,
+  claimListing,
+  readListing,
+  readListingInput,
+  readOwnership,
+  saveListing,
+} from "@/lib/listings-server";
+import { deleteListingImages } from "@/lib/media-server";
 import { isAppId } from "@/lib/listing";
 
 export const runtime = "nodejs";
@@ -56,9 +64,24 @@ async function upsertListing(request: Request) {
       if (!claimed.ok) return forbidden("This listing is already claimed by another developer.");
     }
 
-    const input = readListingInput(body, requestOrigin(request));
+    const origin = requestOrigin(request);
+    const previous = await readListing(clientId, origin).catch(() => null);
+    const input = readListingInput(body, origin);
+    if (input.categorySlug && !(await categoryExists(input.categorySlug))) {
+      return badRequest("That category no longer exists. Pick another category or request it again.");
+    }
     await saveListing(clientId, input);
-    const listing = await readListing(clientId, requestOrigin(request));
+
+    // Delete only screenshots that were removed or replaced; keep the rest.
+    if (previous && previous.screenshots.length > 0) {
+      const kept = new Set(input.screenshots.map((shot) => shot.url));
+      const removed = previous.screenshots.map((shot) => shot.url).filter((url) => !kept.has(url));
+      if (removed.length > 0) {
+        await deleteListingImages(removed).catch(() => undefined);
+      }
+    }
+
+    const listing = await readListing(clientId, origin);
     return NextResponse.json({ success: true, data: { listing } });
   } catch (error) {
     return developerError(error);

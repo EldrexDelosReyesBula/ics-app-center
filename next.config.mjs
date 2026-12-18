@@ -27,30 +27,45 @@ const nextConfig = {
     remotePatterns: [{ protocol: "https", hostname: "**" }],
   },
   async headers() {
+    const securityHeaders = [
+      { key: "X-Content-Type-Options", value: "nosniff" },
+      { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
+      { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+    ];
+    const cspBase = [
+      "default-src 'self'",
+      "script-src 'self' 'unsafe-inline'",
+      "style-src 'self' 'unsafe-inline'",
+      "font-src 'self' data:",
+      "img-src 'self' data: blob: https:",
+      // connect-src must include the OnePass origin: the browser SDK
+      // calls /oauth/token, /oauth/userinfo, and /oauth/revoke there.
+      // frame-src allows the silent-SSO (prompt=none) iframe probe.
+      `connect-src 'self' ${onepassOrigin} ${localOnePassOrigin} https://*.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebaseio.com`,
+      `frame-src 'self' ${onepassOrigin} ${localOnePassOrigin}`,
+      "base-uri 'self'",
+      "form-action 'self' https:",
+    ];
     return [
       {
-        source: "/(.*)",
+        // Normal pages: never frameable by third-party sites.
+        source: "/((?!embed).*)",
         headers: [
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
+          ...securityHeaders,
           {
             key: "Content-Security-Policy",
-            // connect-src must include the OnePass origin: the browser SDK
-            // calls /oauth/token, /oauth/userinfo, and /oauth/revoke there.
-            // frame-src allows the silent-SSO (prompt=none) iframe probe.
-            value: [
-              "default-src 'self'",
-              "script-src 'self' 'unsafe-inline'",
-              "style-src 'self' 'unsafe-inline'",
-              "font-src 'self' data:",
-              "img-src 'self' data: blob: https:",
-              `connect-src 'self' ${onepassOrigin} ${localOnePassOrigin} https://*.googleapis.com https://*.firebaseio.com https://*.firebasedatabase.app wss://*.firebaseio.com`,
-              `frame-src 'self' ${onepassOrigin} ${localOnePassOrigin}`,
-              "frame-ancestors 'self'",
-              "base-uri 'self'",
-              "form-action 'self' https:",
-            ].join("; "),
+            value: [...cspBase, "frame-ancestors 'self'"].join("; "),
+          },
+        ],
+      },
+      {
+        // Embeddable app card: allowed in developer sites/portfolios.
+        source: "/embed/:path*",
+        headers: [
+          ...securityHeaders,
+          {
+            key: "Content-Security-Policy",
+            value: [...cspBase, "frame-ancestors *"].join("; "),
           },
         ],
       },

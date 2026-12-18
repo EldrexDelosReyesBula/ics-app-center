@@ -98,6 +98,7 @@ export const COLLECTIONS = {
   appOverrides: "app_overrides",
   appListings: "app_listings",
   claimRequests: "claim_requests",
+  categoryRequests: "category_requests",
   appAnalytics: "app_analytics",
   appVisitors: "app_visitors",
   appViewEvents: "app_view_events",

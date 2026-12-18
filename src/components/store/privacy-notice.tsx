@@ -79,7 +79,8 @@ export function OnepassPrivacyNotice({
       )}
 
       <Dialog open={open} onOpenChange={setOpen}>
-        <DialogContent className="max-h-[92dvh] overflow-y-auto sm:max-w-lg" aria-describedby="onepass-privacy-desc">
+        <DialogContent className="max-h-[88dvh] sm:max-w-lg" aria-describedby="onepass-privacy-desc">
+          <span aria-hidden="true" className="mx-auto -mt-1 h-1 w-10 rounded-full bg-border sm:hidden" />
           <DialogHeader>
             <span className="flex size-12 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20">
               <Icon name="shield" size={24} />
@@ -121,7 +122,7 @@ export function OnepassPrivacyNotice({
             </p>
           </div>
 
-          <DialogFooter className="gap-2">
+          <DialogFooter className="gap-2 [&>*]:w-full sm:[&>*]:w-auto">
             <Button asChild variant="outline">
               <Link href="/privacy">App Center privacy policy</Link>
             </Button>

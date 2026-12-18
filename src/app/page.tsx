@@ -40,6 +40,7 @@ function matchesQuery(app: EnrichedApp, query: string): boolean {
   const haystack = [
     app.name,
     app.description ?? "",
+    app.storeAboutMarkdown ?? "",
     app.developer.name ?? "",
     app.storeCategoryName ?? "",
     ...app.tags,

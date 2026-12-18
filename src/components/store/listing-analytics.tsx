@@ -27,52 +27,41 @@ function Stat({ label, value, hint }: { label: string; value: number; hint: stri
 }
 
 /**
- * Public App Center analytics for one listing: visits over time plus how many
- * signed-in members opened it. Counted with hashed identifiers only and
- * deduplicated per visitor per day server-side.
- *
- * These counters live in the App Center and are intentionally not published
- * by the OnePass API — they are a storefront signal, not an identity claim.
+ * Private listing analytics for the developer who owns this app. Rendered only
+ * inside Developer Studio; the API requires the owner's OnePass bearer token.
+ * Counted with hashed identifiers only and deduplicated per visitor per day.
  */
 export function ListingAnalytics({ appId, appName }: { appId: string; appName: string }) {
   const [data, setData] = React.useState<AppAnalytics | null>(null);
   const [loading, setLoading] = React.useState(true);
+  const [error, setError] = React.useState<string | null>(null);
 
   React.useEffect(() => {
     let cancelled = false;
-    const storageKey = `ac:viewed-app:${appId}`;
-    let shouldRecord = true;
-    try {
-      shouldRecord = window.sessionStorage.getItem(storageKey) !== "1";
-    } catch {
-      // Storage unavailable (private mode) — still record once per mount.
-    }
+    setLoading(true);
+    setError(null);
+    setData(null);
 
     void (async () => {
-      if (shouldRecord) {
-        try {
-          const token = await currentAccessToken();
-          const response = await fetch(`/api/apps/${encodeURIComponent(appId)}/view`, {
-            method: "POST",
-            headers: token ? { Authorization: `Bearer ${token}` } : undefined,
-          });
-          if (response.ok) {
-            try {
-              window.sessionStorage.setItem(storageKey, "1");
-            } catch {
-              // Storage unavailable — the server already deduped this visit.
-            }
-          }
-        } catch {
-          // Analytics are best-effort; never block the listing.
-        }
-      }
       try {
-        const response = await fetch(`/api/apps/${encodeURIComponent(appId)}/analytics`, { cache: "no-store" });
-        const body = (await response.json().catch(() => null)) as { data?: AppAnalytics } | null;
-        if (!cancelled && response.ok && body?.data) setData(body.data);
+        const token = await currentAccessToken();
+        if (!token) {
+          if (!cancelled) setError("Sign in with OnePass again to view listing analytics.");
+          return;
+        }
+        const response = await fetch(`/api/apps/${encodeURIComponent(appId)}/analytics`, {
+          cache: "no-store",
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const body = (await response.json().catch(() => null)) as { data?: AppAnalytics; message?: string } | null;
+        if (cancelled) return;
+        if (!response.ok || !body?.data) {
+          setError(body?.message ?? "Listing analytics are available only to this app's developer.");
+          return;
+        }
+        setData(body.data);
       } catch {
-        // Keep the card in its empty state.
+        if (!cancelled) setError("Could not load listing analytics right now.");
       } finally {
         if (!cancelled) setLoading(false);
       }
@@ -93,20 +82,22 @@ export function ListingAnalytics({ appId, appName }: { appId: string; appName: s
       <CardHeader>
         <CardTitle className="flex items-center gap-2">
           <Icon name="trend" size={18} className="text-primary" />
-          Listing insights
+          Listing analytics
         </CardTitle>
         <CardDescription>
-          Visitors and signed-in members who opened this listing on the App Center. Counters are deduplicated daily and
-          only shown here.
+          Private to you: visits to your public App Center listing, deduplicated per visitor per day. Counters are
+          never shown on the public listing.
         </CardDescription>
       </CardHeader>
       <CardContent className="space-y-4">
         {loading ? (
-          <div className="grid grid-cols-3 gap-2" aria-label="Loading listing analytics">
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3" aria-label="Loading listing analytics">
             {Array.from({ length: 3 }).map((_, index) => (
               <div key={index} className="skeleton h-20" />
             ))}
           </div>
+        ) : error ? (
+          <p className="rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">{error}</p>
         ) : (
           <>
             <dl className="grid grid-cols-1 gap-2 sm:grid-cols-3">
@@ -125,7 +116,7 @@ export function ListingAnalytics({ appId, appName }: { appId: string; appName: s
                     </p>
                   </div>
                   <div className="flex h-28 items-end gap-1.5" role="img" aria-label={`Monthly visits for ${appName}`}>
-                    {monthly.map((entry, index) => {
+                    {monthly.map((entry) => {
                       const height = entry.views > 0 ? 12 + Math.round((entry.views / max) * 88) : 2;
                       return (
                         <div key={entry.month} className="flex min-w-0 flex-1 flex-col items-center gap-1">
@@ -164,7 +155,7 @@ export function ListingAnalytics({ appId, appName }: { appId: string; appName: s
               </>
             ) : (
               <p className="rounded-xl border bg-muted/40 p-3 text-sm text-muted-foreground">
-                No listing visits recorded yet. Counters appear here once members open this page.
+                No listing visits recorded yet. Counters appear here once members open your public listing.
               </p>
             )}
 

@@ -28,7 +28,7 @@ import { ScopeList } from "@/components/store/scope-list";
 import { OnepassPrivacyNotice } from "@/components/store/privacy-notice";
 import { ScreenshotGallery } from "@/components/store/screenshots";
 import { ListingAbout } from "@/components/store/listing-about";
-import { ListingAnalytics } from "@/components/store/listing-analytics";
+import { ListingViewTracker } from "@/components/store/listing-view-tracker";
 import { onepassBaseUrl } from "@/lib/env";
 import { enrichApps, isAdminSystemApp, visibilityLabel } from "@/lib/store";
 import { cn, formatDate, initials, isSafeHttpUrl } from "@/lib/utils";
@@ -461,7 +461,7 @@ export function AppDetail({ initialApp }: { initialApp: PublicApp }) {
         </div>
       </div>
 
-      <ListingAnalytics appId={app.id} appName={app.name} />
+      <ListingViewTracker appId={app.id} />
 
       {store.isLoading ? (
         <div className="grid grid-cols-1 gap-4 sm:grid-cols-3" aria-hidden="true">

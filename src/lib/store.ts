@@ -37,7 +37,7 @@ export function enrichApps(
   return apps.map((app) => {
     const override = overrideByAppId.get(app.id);
     const listing = listingByAppId.get(app.id);
-    const categorySlug = override?.categorySlug ?? null;
+    const categorySlug = override?.categorySlug ?? listing?.categorySlug ?? null;
     const category = categorySlug ? categoryBySlug.get(categorySlug) : undefined;
     const featuredEntry = featuredByAppId.get(app.id);
     const logoOverride = listing?.logoOverrideUrl;
@@ -107,6 +107,33 @@ export function acceptsOperators(app: EnrichedApp): boolean {
 /** True when OnePass marks the app as an admin system. */
 export function isAdminSystemApp(app: EnrichedApp): boolean {
   return app.is_admin_system === true || app.storeVisibility === "admin_only";
+}
+
+/** Plain-text preview of developer Markdown for cards and featured blurbs. */
+export function markdownPreview(markdown: string | null | undefined): string {
+  return (markdown ?? "")
+    .replace(/```[\s\S]*?```/g, " ")
+    .replace(/`([^`]+)`/g, "$1")
+    .replace(/!\[[^\]]*\]\([^)]*\)/g, " ")
+    .replace(/\[([^\]]+)\]\([^)]*\)/g, "$1")
+    .replace(/^\s{0,3}#{1,6}\s+/gm, "")
+    .replace(/^\s{0,3}>\s?/gm, "")
+    .replace(/^\s{0,3}[-*+]\s+/gm, "")
+    .replace(/^\s{0,3}\d+\.\s+/gm, "")
+    .replace(/[*_~]+/g, "")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+/**
+ * The public description shown on cards and meta tags: the OnePass summary
+ * first, falling back to the developer's storefront Markdown when OnePass has
+ * no description. Stored listings are public, so developer copy always shows.
+ */
+export function publicDescription(app: Pick<EnrichedApp, "description" | "storeAboutMarkdown">): string {
+  const primary = (app.description ?? "").trim();
+  if (primary !== "") return primary;
+  return markdownPreview(app.storeAboutMarkdown);
 }
 
 /** Human label for each visibility level. */

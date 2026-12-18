@@ -22,10 +22,19 @@ export const SCREENSHOT_MIME_TYPES = [
 ] as const;
 
 const APP_ID_PATTERN = /^[A-Za-z0-9_-]{3,128}$/;
+const CATEGORY_SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
 /** Public client_id shape accepted throughout the App Center. */
 export function isAppId(value: unknown): value is string {
   return typeof value === "string" && APP_ID_PATTERN.test(value);
+}
+
+/** Lowercase kebab-case category slug, or null when empty/malformed. */
+export function normalizeCategorySlug(value: unknown): string | null {
+  if (typeof value !== "string") return null;
+  const trimmed = value.trim();
+  if (trimmed === "" || trimmed.length > 60) return null;
+  return CATEGORY_SLUG_PATTERN.test(trimmed) ? trimmed : null;
 }
 
 /** Trim + cap free text; empty becomes null (never an empty string in storage). */
@@ -97,6 +106,7 @@ export function toStoreListing(appId: string, data: Record<string, unknown>, ori
     aboutMarkdown: normalizeText(data.aboutMarkdown, MAX_ABOUT_LENGTH),
     logoOverrideUrl: normalizeScreenshotUrl(data.logoOverrideUrl, origin),
     screenshots: normalizeScreenshots(data.screenshots, origin),
+    categorySlug: normalizeCategorySlug(data.categorySlug),
     isClaimed: data.isClaimed === true,
     updatedAt:
       updatedAt && typeof updatedAt === "object" && "toDate" in updatedAt
@@ -113,6 +123,7 @@ export function listingSummary(listing: StoreListing | null): string {
   const parts: string[] = [];
   if (listing.aboutMarkdown) parts.push("About added");
   if (listing.logoOverrideUrl) parts.push("Logo override");
+  if (listing.categorySlug) parts.push("Category set");
   if (listing.screenshots.length > 0) parts.push(`${listing.screenshots.length} screenshot${listing.screenshots.length === 1 ? "" : "s"}`);
   return parts.length > 0 ? parts.join(" · ") : "No storefront customization yet";
 }

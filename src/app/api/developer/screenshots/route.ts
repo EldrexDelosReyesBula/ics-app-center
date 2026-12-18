@@ -4,6 +4,7 @@ import { authorizeDeveloper, badRequest, developerError, forbidden, requestOrigi
 import { claimListing, readOwnership } from "@/lib/listings-server";
 import { processListingImage, storeListingImage } from "@/lib/media-server";
 import { isAppId, normalizeText } from "@/lib/listing";
+import { slugify } from "@/lib/utils";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -35,6 +36,8 @@ export async function POST(request: Request) {
     const file = asFile(form.get("file"));
     if (!file) return badRequest("Attach the image in the `file` field.");
 
+    const requestedName = normalizeText(form.get("appName"), 120);
+
     const ownership = await readOwnership(clientId);
     if (ownership && ownership.ownerHash !== auth.user.userHash) {
       return forbidden("This listing is claimed by another developer.");
@@ -58,8 +61,15 @@ export async function POST(request: Request) {
       if (!claimed.ok) return forbidden("This listing is already claimed by another developer.");
     }
 
+    let appName = requestedName ?? "";
+    if (appName === "") {
+      const { ok, apps } = await fetchDeveloperApps(auth.token).catch(() => ({ ok: false, status: 0, apps: [] }));
+      if (ok) appName = apps.find((app) => app.clientId === clientId)?.name ?? "";
+    }
+    if (slugify(appName) === "") appName = clientId;
+
     const processed = await processListingImage(file);
-    const url = await storeListingImage(clientId, processed, requestOrigin(request));
+    const url = await storeListingImage(appName, clientId, processed, requestOrigin(request));
 
     return NextResponse.json(
       {

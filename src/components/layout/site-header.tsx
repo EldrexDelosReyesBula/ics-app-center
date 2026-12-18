@@ -115,17 +115,25 @@ function AccountMenu({ user, onSignOut }: { user: SessionUser; onSignOut: () => 
           </div>
           <div className="py-1">
             {user.isAdmin ? (
-              <Link href="/admin" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
-                <Icon name="shield" size={18} /> Admin console
-              </Link>
-            ) : null}
-            <a href={`${onepassBaseUrl}/onepass`} role="menuitem" className={itemClass} target="_blank" rel="noopener noreferrer">
-              <Icon name="idCard" size={18} /> OnePass profile
-              <Icon name="external" size={14} className="ml-auto text-muted-foreground" />
-            </a>
-            <Link href="/connected" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
-              <Icon name="plugs" size={18} /> Connected apps
-            </Link>
+              <>
+                <Link href="/admin" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                  <Icon name="shield" size={18} /> Admin console
+                </Link>
+                <Link href="/developer" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                  <Icon name="hammer" size={18} /> Developer Studio
+                </Link>
+              </>
+            ) : (
+              <>
+                <a href={`${onepassBaseUrl}/onepass`} role="menuitem" className={itemClass} target="_blank" rel="noopener noreferrer">
+                  <Icon name="idCard" size={18} /> OnePass profile
+                  <Icon name="external" size={14} className="ml-auto text-muted-foreground" />
+                </a>
+                <Link href="/connected" role="menuitem" className={itemClass} onClick={() => setOpen(false)}>
+                  <Icon name="plugs" size={18} /> Connected apps
+                </Link>
+              </>
+            )}
             <button
               type="button"
               role="menuitem"
@@ -244,13 +252,15 @@ export function SiteHeader() {
               {link.label}
             </Link>
           ))}
-          <Link
-            href={connectedAppsLink.href}
-            className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
-          >
-            <Icon name={connectedAppsLink.icon} size={18} />
-            {connectedAppsLink.label}
-          </Link>
+          {isAdmin ? null : (
+            <Link
+              href={connectedAppsLink.href}
+              className="inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <Icon name={connectedAppsLink.icon} size={18} />
+              {connectedAppsLink.label}
+            </Link>
+          )}
         </nav>
 
         <div className="ml-auto flex shrink-0 items-center gap-1 sm:gap-2">
@@ -286,20 +296,22 @@ export function SiteHeader() {
               <span className={link.active ? "text-primary" : "text-muted-foreground"}>{link.label}</span>
             </Link>
           ))}
-          <Link
-            href={connectedAppsLink.href}
-            className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-          >
-            <span
-              className={cn(
-                "flex items-center justify-center rounded-full px-4 py-1 transition-colors",
-                pathname.startsWith("/connected") ? "bg-primary/12 text-primary" : "text-muted-foreground",
-              )}
+          {isAdmin ? null : (
+            <Link
+              href={connectedAppsLink.href}
+              className="flex flex-1 flex-col items-center gap-0.5 py-2.5 text-[11px] font-medium focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
             >
-              <Icon name={connectedAppsLink.icon} size={21} />
-            </span>
-            <span className={pathname.startsWith("/connected") ? "text-primary" : "text-muted-foreground"}>Connected</span>
-          </Link>
+              <span
+                className={cn(
+                  "flex items-center justify-center rounded-full px-4 py-1 transition-colors",
+                  pathname.startsWith("/connected") ? "bg-primary/12 text-primary" : "text-muted-foreground",
+                )}
+              >
+                <Icon name={connectedAppsLink.icon} size={21} />
+              </span>
+              <span className={pathname.startsWith("/connected") ? "text-primary" : "text-muted-foreground"}>Connected</span>
+            </Link>
+          )}
         </div>
       </nav>
     </>

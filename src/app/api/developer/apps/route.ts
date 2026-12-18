@@ -1,7 +1,12 @@
 import { NextResponse } from "next/server";
-import { fetchDeveloperApps } from "@/lib/onepass-server";
+import { fetchDeveloperApps, fetchPublicApps } from "@/lib/onepass-server";
 import { authorizeDeveloper, developerError, requestOrigin } from "@/lib/developer-api";
-import { readClaimRequestStatus, readListing, readOwnership } from "@/lib/listings-server";
+import {
+  readCategoryRequestsForRequester,
+  readClaimRequestStatus,
+  readListing,
+  readOwnership,
+} from "@/lib/listings-server";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -31,12 +36,16 @@ export async function GET(request: Request) {
       );
     }
 
+    const catalog = await fetchPublicApps().catch(() => ({ apps: [] as { id: string; logo_url: string | null }[] }));
+    const catalogById = new Map(catalog.apps.map((app) => [app.id, app]));
+
     const data = await Promise.all(
       apps.map(async (app) => {
-        const [listing, ownership, claimRequestStatus] = await Promise.all([
+        const [listing, ownership, claimRequestStatus, categoryRequests] = await Promise.all([
           readListing(app.clientId, origin).catch(() => null),
           readOwnership(app.clientId).catch(() => null),
           readClaimRequestStatus(app.clientId, auth.user.userHash).catch(() => null),
+          readCategoryRequestsForRequester(app.clientId, auth.user.userHash).catch(() => []),
         ]);
         return {
           clientId: app.clientId,
@@ -44,8 +53,10 @@ export async function GET(request: Request) {
           status: app.status,
           mode: app.mode,
           scopes: app.scopes,
+          logoUrl: catalogById.get(app.clientId)?.logo_url ?? null,
           listing,
           claimRequestStatus,
+          categoryRequests,
           ownedByYou: ownership === null || ownership.ownerHash === auth.user.userHash,
         };
       }),

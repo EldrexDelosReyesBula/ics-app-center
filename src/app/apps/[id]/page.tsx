@@ -24,7 +24,9 @@ export async function generateMetadata({ params }: { params: { id: string } }): 
   if (!app) {
     return { title: "App not found", description: "This listing is not available in the ICS App Center." };
   }
-  const description = clampText(app.description, 160) || `${app.name} in the ICS App Center. Connect with OnePass sign-in.`;
+  const description =
+    clampText(app.description, 160) ||
+    `${app.name} in the ICS App Center. Connect with OnePass sign-in.`;
   return {
     title: app.name,
     description,

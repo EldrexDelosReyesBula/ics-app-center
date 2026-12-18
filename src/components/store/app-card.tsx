@@ -7,7 +7,7 @@ import { InstallButton } from "./install-button";
 import { CapabilityBadges, ConnectCount } from "./badges";
 import { OnepassPrivacyNotice } from "./privacy-notice";
 import { RatingSummary } from "./reviews";
-import { visibilityLabel } from "@/lib/store";
+import { publicDescription, visibilityLabel } from "@/lib/store";
 import { clampText } from "@/lib/utils";
 import type { EnrichedApp, ReviewStats } from "@/lib/types";
 
@@ -62,7 +62,7 @@ export function AppCard({
         </div>
 
         <p className="line-clamp-2 text-sm leading-relaxed text-muted-foreground">
-          {clampText(app.description, 170) || "No description provided by the developer yet."}
+          {clampText(publicDescription(app), 170) || "No description provided by the developer yet."}
         </p>
 
         <CapabilityBadges app={app} />

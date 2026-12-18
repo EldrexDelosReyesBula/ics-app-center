@@ -14,17 +14,20 @@ import { useToast } from "@/components/providers/toast-provider";
 import { useStoreData } from "@/hooks/use-store-data";
 import { AppLogo } from "@/components/store/app-logo";
 import { EmptyState } from "@/components/store/empty-state";
+import { ListingAnalytics } from "@/components/store/listing-analytics";
 import { MAX_ABOUT_LENGTH, MAX_SCREENSHOTS, listingSummary } from "@/lib/listing";
-import { onepassBaseUrl } from "@/lib/env";
+import { onepassBaseUrl, siteUrl } from "@/lib/env";
 import { cn, isSafeHttpsUrl } from "@/lib/utils";
-import type { ListingScreenshot, StoreListing } from "@/lib/types";
+import type { CategoryRequestSummary, ListingScreenshot, StoreListing } from "@/lib/types";
 
 /**
  * Developer Studio (/developer).
  *
  * Scope is intentionally narrow: a verified developer signs in with OnePass,
  * claims the public storefront listing for an app they own, and edits the
- * storefront copy — about text, a display logo, and up to four screenshots.
+ * storefront copy — about text, a display logo, a storefront category, and up
+ * to four screenshots. Developers can also request a missing category and
+ * copy an embed snippet for their own site or portfolio.
  *
  * Everything about identity stays in OnePass: the OAuth client, client id and
  * secret, redirect URIs, scopes, teams, and official links are shown read-only
@@ -37,8 +40,10 @@ interface DeveloperApp {
   status: string | null;
   mode: string | null;
   scopes: string[];
+  logoUrl: string | null;
   listing: StoreListing | null;
   claimRequestStatus: "pending" | "approved" | "rejected" | null;
+  categoryRequests: CategoryRequestSummary[];
   ownedByYou: boolean;
 }
 
@@ -47,6 +52,12 @@ const uiText = {
   lede:
     "Claim the public listing for an app you own in OnePass, then write the storefront copy. Identity, credentials, scopes, and teams stay in the Developer Console.",
 };
+
+function requestStatusVariant(status: string): "warning" | "success" | "destructive" {
+  if (status === "approved") return "success";
+  if (status === "rejected") return "destructive";
+  return "warning";
+}
 
 export function DeveloperStudio() {
   const session = useSession();
@@ -60,12 +71,19 @@ export function DeveloperStudio() {
 
   const [about, setAbout] = React.useState("");
   const [logoUrl, setLogoUrl] = React.useState("");
+  const [categorySlug, setCategorySlug] = React.useState("");
   const [shots, setShots] = React.useState<ListingScreenshot[]>([]);
   const [dirty, setDirty] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
   const [claiming, setClaiming] = React.useState(false);
   const [claimNote, setClaimNote] = React.useState("");
+
+  const [requestOpen, setRequestOpen] = React.useState(false);
+  const [requestName, setRequestName] = React.useState("");
+  const [requestDescription, setRequestDescription] = React.useState("");
+  const [requesting, setRequesting] = React.useState(false);
+  const [copied, setCopied] = React.useState(false);
 
   const authenticated = session.status === "authenticated";
 
@@ -121,21 +139,38 @@ export function DeveloperStudio() {
     if (!selected) {
       setAbout("");
       setLogoUrl("");
+      setCategorySlug("");
       setShots([]);
       setDirty(false);
       return;
     }
     setAbout(selected.listing?.aboutMarkdown ?? "");
     setLogoUrl(selected.listing?.logoOverrideUrl ?? "");
+    setCategorySlug(selected.listing?.categorySlug ?? "");
     setShots(selected.listing?.screenshots ?? []);
     setDirty(false);
     setClaimNote("");
+    setRequestOpen(false);
+    setRequestName("");
+    setRequestDescription("");
+    setCopied(false);
   }, [selected]);
 
   const catalogApp = React.useMemo(
     () => store.apps.find((entry) => entry.id === selected?.clientId) ?? null,
     [store.apps, selected?.clientId],
   );
+
+  const pickableCategories = React.useMemo(
+    () => store.categories.filter((category) => category.visibility !== "admin_only" || category.slug === categorySlug),
+    [store.categories, categorySlug],
+  );
+
+  const currentLogo = selected ? (isSafeHttpsUrl(logoUrl) ? logoUrl : selected.logoUrl) : null;
+  const embedUrl = selected ? `${siteUrl}/embed/app/${encodeURIComponent(selected.clientId)}` : "";
+  const embedSnippet = selected
+    ? `<iframe src="${embedUrl}" title="${selected.name} on ICS App Center" width="100%" height="240" style="border:0;max-width:480px" loading="lazy"></iframe>`
+    : "";
 
   async function saveListing() {
     if (!selected) return;
@@ -153,6 +188,7 @@ export function DeveloperStudio() {
           clientId: selected.clientId,
           aboutMarkdown: about,
           logoOverrideUrl: logoUrl,
+          categorySlug: categorySlug === "" ? null : categorySlug,
           screenshots: shots,
         }),
       });
@@ -210,6 +246,59 @@ export function DeveloperStudio() {
     }
   }
 
+  async function fileCategoryRequest(event: React.FormEvent) {
+    event.preventDefault();
+    if (!selected) return;
+    if (requestName.trim() === "") {
+      toast("Enter the category name you need.", "error");
+      return;
+    }
+    const token = await currentAccessToken();
+    if (!token) {
+      toast("Sign in with OnePass again to request a category.", "error");
+      return;
+    }
+    setRequesting(true);
+    try {
+      const response = await fetch("/api/developer/category-requests", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          clientId: selected.clientId,
+          name: requestName.trim(),
+          description: requestDescription.trim() || undefined,
+        }),
+      });
+      const body = (await response.json().catch(() => null)) as
+        | { success?: boolean; data?: { message?: string }; message?: string }
+        | null;
+      if (!response.ok) {
+        toast(body?.message ?? "The category request could not be sent.", "error");
+        return;
+      }
+      toast(body?.data?.message ?? "Category request sent to admins.");
+      setRequestOpen(false);
+      setRequestName("");
+      setRequestDescription("");
+      await loadApps();
+    } catch {
+      toast("The App Center server did not respond. Try again.", "error");
+    } finally {
+      setRequesting(false);
+    }
+  }
+
+  async function copyEmbedSnippet() {
+    try {
+      await navigator.clipboard.writeText(embedSnippet);
+      setCopied(true);
+      toast("Embed snippet copied.");
+      window.setTimeout(() => setCopied(false), 2000);
+    } catch {
+      toast("Could not copy automatically. Select the snippet and copy it manually.", "error");
+    }
+  }
+
   async function uploadScreenshots(files: FileList) {
     if (!selected) return;
     const room = MAX_SCREENSHOTS - shots.length;
@@ -223,11 +312,13 @@ export function DeveloperStudio() {
       return;
     }
     setUploading(true);
+    let uploaded = 0;
     try {
       const picked = Array.from(files).slice(0, room);
       for (const file of picked) {
         const form = new FormData();
         form.append("clientId", selected.clientId);
+        form.append("appName", selected.name);
         form.append("file", file);
         const response = await fetch("/api/developer/screenshots", {
           method: "POST",
@@ -241,6 +332,7 @@ export function DeveloperStudio() {
           toast(body?.message ?? `${file.name} could not be uploaded.`, "error");
           continue;
         }
+        uploaded += 1;
         const url = body.data.url;
         setShots((current) => [
           ...current.slice(0, MAX_SCREENSHOTS - 1),
@@ -248,7 +340,11 @@ export function DeveloperStudio() {
         ]);
         setDirty(true);
       }
-      toast("Screenshots converted to WebP and added. Save to publish them.");
+      if (uploaded > 0) {
+        toast(
+          `${uploaded} screenshot${uploaded === 1 ? "" : "s"} converted to WebP and added. Save to publish.`,
+        );
+      }
     } catch {
       toast("Upload failed before it reached the server.", "error");
     } finally {
@@ -274,17 +370,17 @@ export function DeveloperStudio() {
   }
 
   return (
-    <div className="container space-y-8 py-8 sm:py-12">
+    <div className="container space-y-6 py-6 sm:space-y-8 sm:py-10">
       <header className="space-y-3">
         <Badge variant="outline" className="border-primary/30 bg-primary/5 text-primary">
           <Icon name="hammer" size={14} />
           For verified OnePass developers
         </Badge>
-        <h1 className="font-display text-3xl font-bold tracking-tight sm:text-4xl">{uiText.title}</h1>
-        <p className="max-w-2xl text-[15px] leading-relaxed text-muted-foreground">{uiText.lede}</p>
+        <h1 className="font-display text-2xl font-bold tracking-tight sm:text-4xl">{uiText.title}</h1>
+        <p className="max-w-2xl text-sm leading-relaxed text-muted-foreground sm:text-[15px]">{uiText.lede}</p>
       </header>
 
-      <div role="note" className="flex gap-3 rounded-xl border bg-muted/40 p-4 text-sm">
+      <div role="note" className="flex gap-3 rounded-xl border bg-muted/40 p-3.5 text-sm sm:p-4">
         <Icon name="lock" size={20} className="mt-0.5 shrink-0 text-primary" />
         <p className="leading-relaxed text-muted-foreground">
           Apps are created and approved in the OnePass Developer Console. The App Center never registers apps, never
@@ -325,7 +421,7 @@ export function DeveloperStudio() {
           </Button>
         </EmptyState>
       ) : (
-        <div className="grid gap-6 lg:grid-cols-[minmax(0,320px)_minmax(0,1fr)] lg:items-start">
+        <div className="grid gap-6 lg:grid-cols-[minmax(0,300px)_minmax(0,1fr)] lg:items-start">
           {/* App list */}
           <section aria-labelledby="my-apps-heading" className="space-y-3">
             <div className="flex items-center justify-between gap-2">
@@ -367,9 +463,10 @@ export function DeveloperStudio() {
                 </Button>
               </div>
             ) : (
-              <ul className="space-y-2">
+              <ul className="grid gap-2 sm:grid-cols-2 lg:grid-cols-1">
                 {apps.map((app) => {
                   const active = app.clientId === selectedId;
+                  const appLogo = app.listing?.logoOverrideUrl ?? app.logoUrl;
                   return (
                     <li key={app.clientId}>
                       <button
@@ -387,7 +484,7 @@ export function DeveloperStudio() {
                           active ? "border-primary/50 bg-primary/5" : "hover:border-primary/30",
                         )}
                       >
-                        <AppLogo name={app.name} logoUrl={app.listing?.logoOverrideUrl ?? null} appId={app.clientId} className="size-11" />
+                        <AppLogo name={app.name} logoUrl={appLogo} appId={app.clientId} className="size-11" />
                         <span className="min-w-0 flex-1">
                           <span className="block truncate font-display text-[15px] font-semibold">{app.name}</span>
                           <span className="block truncate text-xs text-muted-foreground">
@@ -407,15 +504,18 @@ export function DeveloperStudio() {
 
           {/* Editor */}
           {selected ? (
-            <div className="space-y-6">
+            <div className="min-w-0 space-y-6">
               <Card>
                 <CardHeader>
                   <div className="flex flex-wrap items-start justify-between gap-3">
-                    <div className="min-w-0">
-                      <CardTitle>{selected.name}</CardTitle>
-                      <CardDescription>
-                        Storefront listing · changes publish to the App Center only
-                      </CardDescription>
+                    <div className="flex min-w-0 items-center gap-3">
+                      <AppLogo name={selected.name} logoUrl={currentLogo} appId={selected.clientId} className="size-12" />
+                      <div className="min-w-0">
+                        <CardTitle className="truncate">{selected.name}</CardTitle>
+                        <CardDescription>
+                          Storefront listing · changes publish to the App Center only
+                        </CardDescription>
+                      </div>
                     </div>
                     <div className="flex flex-wrap items-center gap-2">
                       {selected.listing?.isClaimed ? (
@@ -473,8 +573,8 @@ export function DeveloperStudio() {
                       About this app
                     </label>
                     <p className="text-xs text-muted-foreground">
-                      Markdown supported. Shown under “About this app” on the listing. Leave empty to use the OnePass
-                      description.
+                      Markdown supported. Shown publicly under “About this app” on the listing. Leave empty to use the
+                      OnePass description.
                     </p>
                     <Textarea
                       id="listing-about"
@@ -492,31 +592,147 @@ export function DeveloperStudio() {
                     </p>
                   </div>
 
+                  {/* Category */}
+                  <div className="space-y-3">
+                    <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end">
+                      <div className="space-y-2">
+                        <label htmlFor="listing-category" className="block text-sm font-medium">
+                          Storefront category
+                        </label>
+                        <p className="text-xs text-muted-foreground">
+                          Choose the category members browse under. An admin override can still take precedence.
+                        </p>
+                        <select
+                          id="listing-category"
+                          value={categorySlug}
+                          onChange={(event) => {
+                            setCategorySlug(event.target.value);
+                            setDirty(true);
+                          }}
+                          className="h-11 w-full rounded-xl border border-input bg-background px-3 text-sm shadow-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                        >
+                          <option value="">No category (OnePass visibility)</option>
+                          {pickableCategories.map((category) => (
+                            <option key={category.id} value={category.slug}>
+                              {category.name}
+                            </option>
+                          ))}
+                        </select>
+                      </div>
+                      <Button
+                        type="button"
+                        variant="outline"
+                        onClick={() => setRequestOpen((value) => !value)}
+                        aria-expanded={requestOpen}
+                      >
+                        <Icon name={requestOpen ? "close" : "list"} size={16} />
+                        {requestOpen ? "Cancel request" : "Request a category"}
+                      </Button>
+                    </div>
+
+                    {requestOpen ? (
+                      <form onSubmit={fileCategoryRequest} className="space-y-3 rounded-xl border bg-muted/30 p-4">
+                        <div>
+                          <p className="text-sm font-medium">Ask an admin for a missing category</p>
+                          <p className="mt-0.5 text-xs text-muted-foreground">
+                            If approved, the admin creates the category and assigns it to this app automatically.
+                          </p>
+                        </div>
+                        <div className="grid gap-3 sm:grid-cols-2">
+                          <div className="space-y-1">
+                            <label htmlFor="category-request-name" className="text-xs font-medium text-muted-foreground">
+                              Category name
+                            </label>
+                            <Input
+                              id="category-request-name"
+                              value={requestName}
+                              onChange={(event) => setRequestName(event.target.value)}
+                              maxLength={80}
+                              placeholder="e.g. Event Check-in"
+                              required
+                            />
+                          </div>
+                          <div className="space-y-1">
+                            <label htmlFor="category-request-desc" className="text-xs font-medium text-muted-foreground">
+                              Why it fits (optional)
+                            </label>
+                            <Input
+                              id="category-request-desc"
+                              value={requestDescription}
+                              onChange={(event) => setRequestDescription(event.target.value)}
+                              maxLength={300}
+                              placeholder="Short note for the reviewer"
+                            />
+                          </div>
+                        </div>
+                        <Button type="submit" size="sm" disabled={requesting || requestName.trim() === ""}>
+                          <Icon name="list" size={15} />
+                          {requesting ? "Sending…" : "Send category request"}
+                        </Button>
+                      </form>
+                    ) : null}
+
+                    {selected.categoryRequests.length > 0 ? (
+                      <div className="rounded-xl border bg-card p-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                          Category requests
+                        </p>
+                        <ul className="mt-2 space-y-1.5 text-sm">
+                          {selected.categoryRequests.map((request) => (
+                            <li key={request.id} className="flex flex-wrap items-center justify-between gap-2">
+                              <span className="min-w-0 truncate">
+                                {request.name}
+                                {request.categorySlug ? (
+                                  <code className="ml-2 rounded bg-muted px-1 font-mono text-[11px] text-muted-foreground">
+                                    {request.categorySlug}
+                                  </code>
+                                ) : null}
+                              </span>
+                              <Badge variant={requestStatusVariant(request.status)}>{request.status}</Badge>
+                            </li>
+                          ))}
+                        </ul>
+                      </div>
+                    ) : null}
+                  </div>
+
                   {/* Logo override */}
                   <div className="space-y-2">
                     <label htmlFor="listing-logo" className="block text-sm font-medium">
                       Display logo override
                     </label>
                     <p className="text-xs text-muted-foreground">
-                      Optional https image URL. The OnePass logo stays untouched; this only changes the storefront.
+                      Your current logo is shown at left. Add an optional https image URL to override it in the
+                      storefront only — the OnePass logo stays untouched.
                     </p>
                     <div className="flex items-center gap-3">
                       <AppLogo
                         name={selected.name}
-                        logoUrl={isSafeHttpsUrl(logoUrl) ? logoUrl : null}
+                        logoUrl={currentLogo}
                         appId={selected.clientId}
-                        className="size-12"
+                        className="size-14"
                       />
-                      <Input
-                        id="listing-logo"
-                        type="url"
-                        value={logoUrl}
-                        onChange={(event) => {
-                          setLogoUrl(event.target.value);
-                          setDirty(true);
-                        }}
-                        placeholder="https://example.com/logo.png"
-                      />
+                      <div className="min-w-0 flex-1">
+                        <Input
+                          id="listing-logo"
+                          type="url"
+                          value={logoUrl}
+                          onChange={(event) => {
+                            setLogoUrl(event.target.value);
+                            setDirty(true);
+                          }}
+                          placeholder="https://example.com/logo.png"
+                        />
+                        <p className="mt-1 truncate text-xs text-muted-foreground">
+                          {logoUrl === ""
+                            ? selected.logoUrl
+                              ? "Using the logo currently registered in OnePass."
+                              : "No logo registered in OnePass — showing a monogram fallback."
+                            : isSafeHttpsUrl(logoUrl)
+                              ? "Override preview shown at left."
+                              : "Only https URLs are accepted."}
+                        </p>
+                      </div>
                     </div>
                     {logoUrl !== "" && !isSafeHttpsUrl(logoUrl) ? (
                       <p className="text-xs text-destructive">Only https URLs are accepted.</p>
@@ -526,21 +742,21 @@ export function DeveloperStudio() {
                   {/* Screenshots */}
                   <div className="space-y-3">
                     <div className="flex flex-wrap items-end justify-between gap-2">
-                      <div>
+                      <div className="min-w-0">
                         <p className="text-sm font-medium">Screenshots</p>
                         <p className="text-xs text-muted-foreground">
                           Up to {MAX_SCREENSHOTS}. PNG, JPG, WebP, or SVG — converted to WebP quality 83, max 1280px
-                          wide, with EXIF and other metadata stripped on the server.
+                          wide, with EXIF and other metadata stripped on the server. Saved to the App Center CDN.
                         </p>
                       </div>
                       <label
                         className={cn(
-                          "inline-flex cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring",
+                          "inline-flex min-h-10 cursor-pointer items-center gap-2 rounded-xl border border-input bg-background px-3 py-2 text-sm font-medium shadow-sm transition-colors hover:bg-accent focus-within:ring-2 focus-within:ring-ring",
                           (uploading || shots.length >= MAX_SCREENSHOTS) && "pointer-events-none opacity-50",
                         )}
                       >
                         <Icon name="package" size={15} />
-                        {uploading ? "Converting…" : "Add screenshot"}
+                        {uploading ? "Converting…" : "Add screenshots"}
                         <input
                           type="file"
                           accept="image/png,image/jpeg,image/webp,image/svg+xml"
@@ -623,10 +839,19 @@ export function DeveloperStudio() {
                         ))}
                       </ul>
                     )}
+                    {shots.length < (selected.listing?.screenshots.length ?? 0) ? (
+                      <p className="text-xs text-muted-foreground">
+                        Removed screenshots are deleted from storage when you save.
+                      </p>
+                    ) : null}
                   </div>
 
                   <div className="flex flex-wrap items-center gap-3 border-t pt-4">
-                    <Button type="button" onClick={() => void saveListing()} disabled={saving || (!dirty && selected.listing !== null)}>
+                    <Button
+                      type="button"
+                      onClick={() => void saveListing()}
+                      disabled={saving || (!dirty && selected.listing !== null)}
+                    >
                       <Icon name="save" size={16} />
                       {saving ? "Saving…" : "Save listing"}
                     </Button>
@@ -640,7 +865,7 @@ export function DeveloperStudio() {
                       </span>
                     )}
                     {catalogApp ? (
-                      <Button asChild variant="ghost" size="sm" className="ml-auto">
+                      <Button asChild variant="ghost" size="sm" className="sm:ml-auto">
                         <Link href={`/apps/${encodeURIComponent(catalogApp.id)}`}>
                           <Icon name="appWindow" size={15} />
                           View public listing
@@ -650,6 +875,43 @@ export function DeveloperStudio() {
                   </div>
                 </CardContent>
               </Card>
+
+              {/* Embeddable card */}
+              <Card>
+                <CardHeader>
+                  <CardTitle className="flex items-center gap-2">
+                    <Icon name="code" size={18} className="text-primary" />
+                    Embed your app card
+                  </CardTitle>
+                  <CardDescription>
+                    Paste this snippet into your own site or portfolio. The card updates live from the App Center
+                    catalog and links visitors to your listing.
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className="space-y-3">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <Button type="button" size="sm" onClick={() => void copyEmbedSnippet()}>
+                      <Icon name={copied ? "check" : "copy"} size={15} />
+                      {copied ? "Copied" : "Copy embed code"}
+                    </Button>
+                    <Button asChild size="sm" variant="outline">
+                      <a href={`/embed/app/${encodeURIComponent(selected.clientId)}`} target="_blank" rel="noopener noreferrer">
+                        <Icon name="external" size={15} />
+                        Preview card
+                      </a>
+                    </Button>
+                  </div>
+                  <pre className="overflow-x-auto rounded-xl border bg-muted/40 p-3 text-xs leading-relaxed">
+                    <code>{embedSnippet}</code>
+                  </pre>
+                  <p className="text-xs text-muted-foreground">
+                    Embed URL: <code className="break-all font-mono">{embedUrl}</code>
+                  </p>
+                </CardContent>
+              </Card>
+
+              {/* Private analytics */}
+              <ListingAnalytics appId={selected.clientId} appName={selected.name} />
 
               {/* Read-only OnePass truth */}
               <Card>
@@ -667,7 +929,7 @@ export function DeveloperStudio() {
                   <dl className="divide-y rounded-xl border text-sm">
                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <dt className="text-muted-foreground">Client ID</dt>
-                      <dd className="font-mono text-xs">{selected.clientId}</dd>
+                      <dd className="break-all font-mono text-xs">{selected.clientId}</dd>
                     </div>
                     <div className="flex flex-wrap items-center justify-between gap-2 px-3 py-2">
                       <dt className="text-muted-foreground">Status in OnePass</dt>
@@ -679,7 +941,7 @@ export function DeveloperStudio() {
                     </div>
                     <div className="flex flex-wrap items-start justify-between gap-2 px-3 py-2">
                       <dt className="text-muted-foreground">Declared scopes</dt>
-                      <dd className="max-w-[60%] text-right font-mono text-xs">
+                      <dd className="max-w-full break-words text-right font-mono text-xs sm:max-w-[60%]">
                         {selected.scopes.length > 0 ? selected.scopes.join(", ") : "none"}
                       </dd>
                     </div>

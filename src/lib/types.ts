@@ -102,8 +102,21 @@ export interface StoreListing {
   aboutMarkdown: string | null;
   logoOverrideUrl: string | null;
   screenshots: ListingScreenshot[];
+  /** Developer-chosen storefront category slug (admin override still wins). */
+  categorySlug: string | null;
   isClaimed: boolean;
   updatedAt: string | null;
+}
+
+/** A developer request for a missing storefront category (admin reviewed). */
+export interface CategoryRequestSummary {
+  id: string;
+  appId: string;
+  name: string;
+  description: string | null;
+  status: string;
+  categorySlug: string | null;
+  createdAt: string | null;
 }
 
 /** One app owned by the signed-in developer (GET /api/v1/apps on OnePass). */

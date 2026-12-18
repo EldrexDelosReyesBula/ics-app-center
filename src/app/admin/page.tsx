@@ -23,7 +23,7 @@ import type { EnrichedApp, StoreCategory, Visibility } from "@/lib/types";
  * bearer token server-side before using the Firebase Admin SDK.
  */
 
-type Tab = "categories" | "featured" | "overrides" | "claims" | "reports";
+type Tab = "categories" | "featured" | "overrides" | "claims" | "category-requests" | "reports";
 
 interface AdminClaim {
   id: string;
@@ -33,6 +33,18 @@ interface AdminClaim {
   note: string | null;
   status: string;
   createdAt: string | null;
+}
+
+interface AdminCategoryRequest {
+  id: string;
+  appId: string;
+  name: string;
+  description: string | null;
+  status: string;
+  categorySlug: string | null;
+  createdAt: string | null;
+  requesterName: string | null;
+  requesterHashPrefix: string | null;
 }
 
 interface AdminReport {
@@ -361,6 +373,7 @@ export default function AdminPage() {
   const [categories, setCategories] = React.useState<StoreCategory[]>([]);
   const [reports, setReports] = React.useState<AdminReport[]>([]);
   const [claims, setClaims] = React.useState<AdminClaim[]>([]);
+  const [categoryRequests, setCategoryRequests] = React.useState<AdminCategoryRequest[]>([]);
   const [confirmClaimId, setConfirmClaimId] = React.useState<string | null>(null);
   const [adminLoading, setAdminLoading] = React.useState(true);
   const [appQuery, setAppQuery] = React.useState("");
@@ -377,14 +390,18 @@ export default function AdminPage() {
     if (!isAdmin) return;
     setAdminLoading(true);
     try {
-      const [cats, reps, claimList] = await Promise.all([
+      const [cats, reps, claimList, requestList] = await Promise.all([
         adminFetch<StoreCategory[]>("/api/admin/categories"),
         adminFetch<AdminReport[]>("/api/admin/reports"),
         adminFetch<AdminClaim[]>("/api/admin/claims?status=pending").catch(() => [] as AdminClaim[]),
+        adminFetch<AdminCategoryRequest[]>("/api/admin/category-requests?status=pending").catch(
+          () => [] as AdminCategoryRequest[],
+        ),
       ]);
       setCategories(cats);
       setReports(reps);
       setClaims(claimList);
+      setCategoryRequests(requestList);
       setSdkMissing(false);
     } catch (error) {
       if (error instanceof AdminApiError && error.status === 503) {
@@ -447,6 +464,23 @@ export default function AdminPage() {
     }
   }
 
+  async function decideCategoryRequest(request: AdminCategoryRequest, action: "approve" | "reject") {
+    try {
+      const result = await adminFetch<{ message?: string }>(
+        `/api/admin/category-requests/${request.id}`,
+        { method: "POST", body: JSON.stringify({ action }) },
+      );
+      setCategoryRequests((current) => current.filter((entry) => entry.id !== request.id));
+      toast(
+        result.message ?? (action === "approve" ? "Category approved and assigned." : "Category request rejected."),
+      );
+      void loadAdminData();
+    } catch (error) {
+      if (error instanceof AdminApiError && error.status === 503) setSdkMissing(true);
+      toast(error instanceof Error ? error.message : "Decision failed.", "error");
+    }
+  }
+
   if (session.status === "loading") {
     return (
       <div className="container max-w-5xl space-y-4 py-12" aria-label="Loading admin console">
@@ -497,6 +531,12 @@ export default function AdminPage() {
     { id: "featured", label: "Featured apps", icon: "star", badge: store.featured.length },
     { id: "overrides", label: "App listings", icon: "list" },
     { id: "claims", label: "Listing claims", icon: "edit", badge: claims.length || undefined },
+    {
+      id: "category-requests",
+      label: "Category requests",
+      icon: "list",
+      badge: categoryRequests.length || undefined,
+    },
     { id: "reports", label: "Reports", icon: "flag", badge: reports.filter((r) => r.status === "open").length || undefined },
   ];
 
@@ -698,6 +738,61 @@ export default function AdminPage() {
                             </Button>
                           </>
                         )}
+                      </div>
+                    </div>
+                  </Card>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      ) : tab === "category-requests" ? (
+        <section className="space-y-4" aria-label="Category requests">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Developers can pick any existing storefront category in Developer Studio. When they need a new one, their
+              request lands here. Approving creates the category (when the slug is new) and assigns it to the
+              requesting app’s listing immediately.
+            </p>
+            <Button type="button" variant="outline" size="sm" onClick={() => void loadAdminData()}>
+              <Icon name="refresh" size={15} /> Refresh
+            </Button>
+          </div>
+          {categoryRequests.length === 0 ? (
+            <EmptyState
+              icon="grid"
+              title="No pending category requests"
+              description="Requests from developers who need a missing category will appear here for review."
+            />
+          ) : (
+            <ul className="space-y-3">
+              {categoryRequests.map((request) => (
+                <li key={request.id}>
+                  <Card className="p-4">
+                    <div className="flex flex-wrap items-start gap-3">
+                      <div className="min-w-0 flex-1">
+                        <p className="flex flex-wrap items-center gap-2 font-medium">
+                          {request.name}
+                          <Badge variant="warning">pending</Badge>
+                        </p>
+                        <p className="mt-1 text-[13px] text-muted-foreground">
+                          <code className="rounded bg-muted px-1.5 py-0.5 font-mono text-xs">{request.appId}</code>
+                          {request.requesterName ? ` · ${request.requesterName}` : ""}
+                          {request.requesterHashPrefix ? ` · requester ${request.requesterHashPrefix}…` : ""}
+                          {" · "}
+                          {formatDate(request.createdAt)}
+                        </p>
+                        {request.description ? (
+                          <p className="mt-2 whitespace-pre-wrap text-sm leading-relaxed">{request.description}</p>
+                        ) : null}
+                      </div>
+                      <div className="flex shrink-0 gap-2">
+                        <Button type="button" size="sm" onClick={() => void decideCategoryRequest(request, "approve")}>
+                          <Icon name="check" size={15} /> Approve
+                        </Button>
+                        <Button type="button" size="sm" variant="outline" onClick={() => void decideCategoryRequest(request, "reject")}>
+                          <Icon name="close" size={15} /> Reject
+                        </Button>
                       </div>
                     </div>
                   </Card>
