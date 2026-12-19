@@ -76,6 +76,7 @@ export function DeveloperStudio() {
   const [dirty, setDirty] = React.useState(false);
   const [saving, setSaving] = React.useState(false);
   const [uploading, setUploading] = React.useState(false);
+  const [uploadError, setUploadError] = React.useState<string | null>(null);
   const [claiming, setClaiming] = React.useState(false);
   const [claimNote, setClaimNote] = React.useState("");
 
@@ -172,12 +173,12 @@ export function DeveloperStudio() {
     ? `<iframe src="${embedUrl}" title="${selected.name} on ICS App Center" width="100%" height="240" style="border:0;max-width:480px" loading="lazy"></iframe>`
     : "";
 
-  async function saveListing() {
-    if (!selected) return;
+  async function persistListing(overrides: { shots?: ListingScreenshot[] } = {}): Promise<boolean> {
+    if (!selected) return false;
     const token = await currentAccessToken();
     if (!token) {
       toast("Sign in with OnePass again to save.", "error");
-      return;
+      return false;
     }
     setSaving(true);
     try {
@@ -189,15 +190,17 @@ export function DeveloperStudio() {
           aboutMarkdown: about,
           logoOverrideUrl: logoUrl,
           categorySlug: categorySlug === "" ? null : categorySlug,
-          screenshots: shots,
+          screenshots: overrides.shots ?? shots,
         }),
       });
       const body = (await response.json().catch(() => null)) as
         | { success?: boolean; data?: { listing?: StoreListing }; message?: string }
         | null;
       if (!response.ok) {
-        toast(body?.message ?? "The listing could not be saved.", "error");
-        return;
+        const message = body?.message ?? "The listing could not be saved.";
+        setUploadError(message);
+        toast(message, "error");
+        return false;
       }
       const listing = body?.data?.listing ?? null;
       setApps((current) =>
@@ -207,12 +210,24 @@ export function DeveloperStudio() {
             : entry,
         ),
       );
+      // Mirror what storage actually kept so the editor never shows unpersisted state.
+      setShots(listing?.screenshots ?? []);
       setDirty(false);
-      toast("Listing saved. The storefront updates on its next load.");
+      setUploadError(null);
+      return true;
     } catch {
-      toast("The App Center server did not respond. Try again.", "error");
+      const message = "The App Center server did not respond. Try again.";
+      setUploadError(message);
+      toast(message, "error");
+      return false;
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function saveListing() {
+    if (await persistListing()) {
+      toast("Listing saved. The storefront updates on its next load.");
     }
   }
 
@@ -312,9 +327,11 @@ export function DeveloperStudio() {
       return;
     }
     setUploading(true);
+    setUploadError(null);
     let uploaded = 0;
     try {
       const picked = Array.from(files).slice(0, room);
+      let nextShots = shots;
       for (const file of picked) {
         const form = new FormData();
         form.append("clientId", selected.clientId);
@@ -329,24 +346,34 @@ export function DeveloperStudio() {
           | { success?: boolean; data?: { url?: string; caption?: string | null }; message?: string }
           | null;
         if (!response.ok || !body?.data?.url) {
-          toast(body?.message ?? `${file.name} could not be uploaded.`, "error");
+          const message = body?.message ?? `${file.name} could not be uploaded.`;
+          setUploadError(message);
+          toast(message, "error");
           continue;
         }
         uploaded += 1;
         const url = body.data.url;
-        setShots((current) => [
-          ...current.slice(0, MAX_SCREENSHOTS - 1),
-          { url, caption: body.data?.caption ?? null, order: current.length },
-        ]);
+        nextShots = [
+          ...nextShots.slice(0, MAX_SCREENSHOTS - 1),
+          { url, caption: body.data?.caption ?? null, order: nextShots.length },
+        ];
+        setShots(nextShots);
         setDirty(true);
       }
       if (uploaded > 0) {
-        toast(
-          `${uploaded} screenshot${uploaded === 1 ? "" : "s"} converted to WebP and added. Save to publish.`,
-        );
+        // Publish immediately: uploaded screenshots are saved to the listing in
+        // the same action so they do not sit unsaved in the editor.
+        const saved = await persistListing({ shots: nextShots });
+        if (saved) {
+          toast(
+            `${uploaded} screenshot${uploaded === 1 ? "" : "s"} converted to WebP and published.`,
+          );
+        }
       }
     } catch {
-      toast("Upload failed before it reached the server.", "error");
+      const message = "Upload failed before it reached the server.";
+      setUploadError(message);
+      toast(message, "error");
     } finally {
       setUploading(false);
     }
@@ -585,11 +612,16 @@ export function DeveloperStudio() {
                       }}
                       rows={8}
                       maxLength={MAX_ABOUT_LENGTH}
-                      placeholder={"## What it does\n\nTrack attendance for ICS events…"}
+                      placeholder="Write your storefront overview here. Markdown is supported."
                     />
                     <p className="text-right text-xs tabular-nums text-muted-foreground">
                       {about.length}/{MAX_ABOUT_LENGTH}
                     </p>
+                    {about.trim() === "" ? (
+                      <p className="text-xs text-muted-foreground">
+                        This listing is using the OnePass description. Type above to override it.
+                      </p>
+                    ) : null}
                   </div>
 
                   {/* Category */}
@@ -771,6 +803,12 @@ export function DeveloperStudio() {
                         />
                       </label>
                     </div>
+
+                    {uploadError ? (
+                      <p className="rounded-xl border border-destructive/40 bg-destructive/5 p-3 text-sm text-destructive" role="alert">
+                        {uploadError}
+                      </p>
+                    ) : null}
 
                     {shots.length === 0 ? (
                       <p className="rounded-xl border border-dashed bg-muted/30 p-4 text-sm text-muted-foreground">
